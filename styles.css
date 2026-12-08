@@ -1,7 +1,7 @@
 /* Mapdah
-   IDEA a geographer's map room next door to Tapdah's telegraph office: an antique chart pinned to a walnut wall
-   COLOUR shared with Tapdah: walnut #2b1d15, brass #d4a537, paper tape #f7e9a6. Mapdah's own: chart paper and faded sea green
-   TYPE Archivo (shared with Tapdah) for the interface, EB Garamond for anything lettered on the map and for Barnaby's voice */
+   IDEA a geographer's map room next door to Tapdah's telegraph office: the world drawn on the same walnut, lighting up country by country as you learn it
+   COLOUR shared with Tapdah: walnut #2b1d15, brass #d4a537, paper tape #f7e9a6. Mapdah's own: one ink per continent, and Barnaby's red wax seal
+   TYPE Archivo (shared with Tapdah) everywhere, EB Garamond only for Barnaby's voice */
 @font-face { font-family: "Archivo"; font-weight: 100 900; src: url(fonts/archivo-latin.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Archivo"; font-weight: 100 900; src: url(fonts/archivo-ext.woff2) format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "EB Garamond"; font-weight: 400 800; src: url(fonts/garamond-latin.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -18,11 +18,11 @@
   --good: #3d7a34; --bad: #c2412f; --good-bg: rgba(61, 122, 52, .08); --bad-bg: rgba(194, 65, 47, .07);
   /* names the app reads */
   --muted: #6b5f55; --accent: #d4a537; --gold: #d4a537; --pink: #b8452f;
-  /* the chart */
-  --chart-paper: #efe3c6; --sea: #d3e2d6; --ripple: #4f8278; --land: #f6eedb; --coast: #4a3826; --land-border: rgba(74, 56, 38, .5);
-  --graticule: rgba(74, 56, 38, .16); --rhumb: rgba(74, 56, 38, .1); --chart-ink: #3a2a1c; --map-label: #2e2014; --map-halo: rgba(246, 238, 219, .92);
-  --ocean-label: rgba(63, 111, 104, .62);
-  --hl: #d4a537; --hl-stroke: #3a2410; --neighbor: #ead8ab; --cap: #2e2014; --found: #86ad5f;
+  /* the chart: drawn on Tapdah's walnut in both schemes. Uncharted land is quiet; what you learn lights up */
+  --sea: #1c130d; --land: #5a4333; --coast: rgba(243, 230, 207, .4); --land-border: rgba(243, 230, 207, .13);
+  --graticule: rgba(243, 230, 207, .055); --chart-ink: #f3e6cf; --chart-edge: rgba(243, 230, 207, .22);
+  --map-label: #f7e9a6; --map-halo: rgba(28, 19, 13, .92); --ocean-label: rgba(243, 230, 207, .3);
+  --hl: #f7e9a6; --hl-stroke: #d4a537; --neighbor: #977650; --cap: #f7e9a6; --found: #8cc06a;
   --m0: #ead9ae; --m1: #dcb866; --m2: #bb8a2e; --m3: #7d5418;
   --ink-eu: #d98a7c; --ink-as: #e2b65e; --ink-af: #a6bd76; --ink-am: #b49bcb; --ink-oc: #e59f73;
 }
@@ -32,7 +32,6 @@
     --brassink: #d4a537; --mark: #d4a537; --onmark: #2b1d15; --sea-ink: #8fbcb2;
     --good: #8cc06a; --bad: #ec7a63; --good-bg: rgba(140, 192, 106, .1); --bad-bg: rgba(236, 122, 99, .1);
     --muted: #a89a8c;
-    --chart-paper: #d6c6a0; --sea: #b6c9b9; --land: #e2d5b3; --map-halo: rgba(226, 213, 179, .9);
     --m0: #6b5a3a; --m1: #a07c35; --m2: #c99a3c; --m3: #f0c35a;
   }
 }
@@ -68,30 +67,28 @@ a { color: var(--brassink); }
 
 /* ---------- layout: the chart on the wall, the notes beside it ---------- */
 .layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(420px, 1fr); height: calc(100vh - 60px); height: calc(100dvh - 60px); }
-.globe-wrap { position: relative; overflow: hidden; touch-action: none; background: var(--wood);
-  background-image: radial-gradient(ellipse at 50% 30%, rgba(255, 210, 122, .12), transparent 60%), repeating-linear-gradient(90deg, rgba(0, 0, 0, .14) 0 2px, transparent 2px 9px, rgba(255, 255, 255, .02) 9px 11px, transparent 11px 86px), linear-gradient(180deg, var(--wood2), var(--wood)); }
-.sheet { position: absolute; inset: 16px; border-radius: 3px; overflow: hidden; background: var(--chart-paper); box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 12px 30px rgba(0, 0, 0, .45), 0 0 0 1px rgba(0, 0, 0, .25); }
-.sheet::after { content: ""; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply;
-  background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(120, 84, 40, .22) 100%),
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.42 0 0 0 0 0.25 0 0 0 0.16 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>"); }
+.globe-wrap { position: relative; overflow: hidden; touch-action: none; background: var(--wood); background-image: linear-gradient(180deg, var(--wood2), var(--wood) 75%); }
+.sheet { position: absolute; inset: 0; }
 #globe { display: block; cursor: grab; }
 #globe:active { cursor: grabbing; }
-.rose { position: absolute; left: 16px; top: 14px; width: 74px; height: 78px; color: #3a2a1c; opacity: .8; z-index: 1; }
+.rose { position: absolute; left: 18px; top: 16px; width: 64px; height: 68px; color: #e6d6bc; opacity: .75; z-index: 1; cursor: pointer; }
+.rose:hover { opacity: 1; }
 .rose.spin { animation: rose-spin 1.4s cubic-bezier(.2,.8,.3,1); }
 @keyframes rose-spin { to { transform: rotate(720deg); } }
-.panel { overflow-y: auto; padding: 32px 36px 64px; background: var(--bg); border-left: 1px solid var(--line); }
+.panel { overflow-y: auto; padding: 32px 36px 64px; background: var(--bg); }
 .panel > * { max-width: 660px; }
 
-.globe-controls { position: absolute; right: 28px; top: 28px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
-.globe-controls button { width: 38px; height: 38px; border: 1px solid rgba(58, 42, 28, .35); border-radius: 10px; background: rgba(246, 238, 219, .92); color: #3a2a1c; font-size: 20px; line-height: 1; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+.globe-controls { position: absolute; right: 18px; top: 18px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.globe-controls button { width: 38px; height: 38px; border: 1px solid rgba(243, 230, 207, .25); border-radius: 10px; background: rgba(43, 29, 21, .85); color: var(--cream); font-size: 20px; line-height: 1; display: grid; place-items: center; }
 .globe-controls button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.globe-controls button:hover { border-color: var(--brass); }
-.globe-tip { position: absolute; pointer-events: none; background: #f6eedb; color: #2e2014; border: 1px solid rgba(58, 42, 28, .4); border-radius: 8px; padding: 5px 10px; font: 600 16px "EB Garamond", Georgia, serif; display: flex; gap: 8px; align-items: center; transform: translate(14px, 14px); white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); z-index: 4; }
+.globe-controls button:hover { border-color: rgba(243, 230, 207, .5); background: #3d2a1e; }
+.globe-tip { position: absolute; pointer-events: none; background: var(--tape); color: var(--tapeink); border: 0; border-radius: 8px; padding: 6px 11px; font: 700 14px Archivo, sans-serif; display: flex; gap: 8px; align-items: center; transform: translate(14px, 14px); white-space: nowrap; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); z-index: 4; }
 .globe-tip img { width: 22px; height: 16px; border-radius: 2px; }
-.globe-hint { position: absolute; left: 28px; bottom: 28px; z-index: 3; font-size: 13px; font-weight: 600; color: #4a3826; background: rgba(246, 238, 219, .94); border: 1px solid rgba(58, 42, 28, .3); border-radius: 10px; padding: 7px 12px; max-width: calc(100% - 320px); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+.globe-hint { position: absolute; left: 18px; bottom: 18px; z-index: 3; font-size: 13px; font-weight: 600; color: #d9c8ad; background: rgba(43, 29, 21, .85); border: 1px solid rgba(243, 230, 207, .18); border-radius: 10px; padding: 7px 12px; max-width: calc(100% - 300px); }
 .globe-hint:empty { display: none; }
-.globe-hint.prompt { font-size: 16px; color: #2e2014; border: 2px solid var(--brass); }
-.globe-hint b { color: #8a4a12; }
+.globe-hint.prompt { font-size: 16px; color: var(--tapeink); background: var(--tape); border-color: var(--tape); }
+.globe-hint b { color: var(--tape); }
+.globe-hint.prompt b { color: #8a4a12; }
 
 /* ---------- type ---------- */
 h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -.02em; text-wrap: balance; }
@@ -111,13 +108,9 @@ p { margin: 0; }
 
 /* ---------- surfaces ---------- */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; }
-/* the one thing to do next is printed on Tapdah's paper tape */
-.card.hero { position: relative; overflow: hidden; background: var(--tape); border-color: transparent; color: var(--tapeink); box-shadow: inset 0 3px 0 rgba(0, 0, 0, .06), inset 0 -3px 0 rgba(0, 0, 0, .08), 0 10px 24px rgba(0, 0, 0, .18); }
-.card.hero::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 23px, rgba(42, 33, 24, .05) 23px 24px); pointer-events: none; }
-.card.hero > * { position: relative; }
-.card.hero .muted, .card.hero p { color: #4a3d2e; }
-.card.hero .eyebrow { color: #8a6514; }
-.card.hero .bar, .card.hero .progress-line { background: rgba(42, 33, 24, .12); }
+/* the one thing to do next: a plain panel with a brass rule down its edge */
+.card.hero { box-shadow: inset 4px 0 0 var(--brass); padding-left: 26px; }
+.card.hero p { color: var(--mute); }
 details.card summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; }
 details.card summary::-webkit-details-marker { display: none; }
 details.card summary::before { content: ""; width: 8px; height: 8px; border-right: 2px solid var(--brassink); border-bottom: 2px solid var(--brassink); transform: rotate(-45deg); transition: transform .15s; flex: none; }
@@ -135,9 +128,6 @@ details.card[open] summary { margin-bottom: 14px; }
 .btn.danger { color: var(--bad); }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn .k { font: 700 12px Archivo, sans-serif; border: 1px solid currentColor; border-radius: 4px; padding: 0 5px; opacity: .6; }
-.card.hero .btn.primary { background: var(--wood); border-color: var(--wood); color: var(--tape); }
-.card.hero .btn:not(.primary) { background: transparent; color: var(--tapeink); border-color: rgba(42, 33, 24, .35); }
-.card.hero .btn:not(.primary):hover { background: rgba(42, 33, 24, .06); border-color: rgba(42, 33, 24, .6); }
 .linkish { background: none; border: 0; color: var(--mute); padding: 4px 0; font-size: 14px; font-weight: 600; }
 .linkish:hover { color: var(--brassink); }
 .speak { border: 1px solid var(--line); background: var(--bg); width: 42px; height: 42px; border-radius: 10px; flex: none; margin-left: auto; align-self: flex-start; display: grid; place-items: center; color: var(--mute); }
@@ -171,7 +161,7 @@ button.chip:hover { border-color: var(--brass); }
 /* ---------- country page ---------- */
 .country-head { display: flex; gap: 18px; align-items: center; }
 .flag-lg { width: 112px; height: 84px; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px var(--line), 0 6px 14px rgba(0, 0, 0, .12); flex: none; }
-.country-name { font: 600 42px/1 "EB Garamond", Georgia, serif; letter-spacing: .04em; text-transform: uppercase; }
+.country-name { font: 800 40px/1.02 Archivo, sans-serif; letter-spacing: -.02em; }
 .facts-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .fact-tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
 .fact-tile.wide { grid-column: 1 / -1; }
@@ -195,9 +185,9 @@ button.chip:hover { border-color: var(--brass); }
 .q-prompt em { font-style: normal; color: var(--brassink); }
 .q-flag { width: 230px; height: 172px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 1px var(--line), 0 8px 18px rgba(0, 0, 0, .12); }
 .q-fact { font-size: 16px; background: var(--panel); border-left: 4px solid var(--brass); border-radius: 0 12px 12px 0; padding: 14px 16px; }
-.q-shape { width: 260px; max-width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; display: grid; place-items: center; background: var(--chart-paper); box-shadow: inset 0 0 0 1px rgba(58, 42, 28, .2); }
+.q-shape { width: 260px; max-width: 100%; aspect-ratio: 4 / 3; border-radius: 12px; display: grid; place-items: center; background: var(--wood); background-image: linear-gradient(180deg, var(--wood2), var(--wood) 75%); }
 .q-shape svg { width: 100%; height: 100%; }
-.q-shape path { fill: #e2b65e; stroke: #4a3826; stroke-width: .9; stroke-linejoin: round; }
+.q-shape path { fill: #f7e9a6; stroke: #d4a537; stroke-width: .9; stroke-linejoin: round; }
 .choices { display: grid; gap: 10px; }
 .choice { text-align: left; display: flex; gap: 14px; align-items: center; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 16px; font-weight: 600; transition: border-color .12s, background .12s; }
 .choice:hover:not(:disabled) { border-color: var(--brass); background: var(--panel); }
@@ -253,9 +243,9 @@ button.chip:hover { border-color: var(--brass); }
 .atlas-bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; display: flex; }
 .atlas-bar span { display: block; height: 100%; }
 .next-up { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-.next-up span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; padding: 4px 10px 4px 5px; border-radius: 999px; background: rgba(42, 33, 24, .08); color: var(--tapeink); }
+.next-up span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; padding: 5px 10px 5px 6px; border-radius: 6px; background: var(--tape); color: var(--tapeink); }
 .next-up img { width: 20px; height: 15px; border-radius: 2px; }
-.then-line { font-size: 14px; color: #4a3d2e; border-top: 1px solid rgba(42, 33, 24, .18); padding-top: 12px; }
+.then-line { font-size: 14px; color: var(--mute); border-top: 1px solid var(--line); padding-top: 12px; }
 
 /* ---------- expeditions ---------- */
 .exp-group + .exp-group { margin-top: 26px; }
@@ -429,14 +419,9 @@ kbd { font: 700 12.5px Archivo, sans-serif; border: 1px solid var(--line); borde
 .neighbour:hover { filter: brightness(1.03); }
 
 /* ---------- mystery country ---------- */
-/* an envelope: flap lines from the top corners, sealed with wax in the middle */
-.mystery-card { position: relative; background-color: #f3e9d2; color: #2e2014; border-color: rgba(58, 42, 28, .25); overflow: hidden; padding-top: 84px;
-  background-image: linear-gradient(to bottom right, transparent calc(50% - 1px), rgba(58, 42, 28, .22) 50%, transparent calc(50% + 1px)), linear-gradient(to bottom left, transparent calc(50% - 1px), rgba(58, 42, 28, .22) 50%, transparent calc(50% + 1px)), linear-gradient(rgba(58, 42, 28, .05), rgba(58, 42, 28, .05));
-  background-size: 50% 48px, 50% 48px, 100% 48px; background-position: left top, right top, top; background-repeat: no-repeat; box-shadow: 0 10px 24px rgba(0, 0, 0, .18); }
-.mystery-card .eyebrow { color: var(--seal); }
-.mystery-card .muted { color: #5b4a38; }
-.mystery-card .btn:not(.primary) { background: transparent; color: #2e2014; border-color: rgba(58, 42, 28, .3); }
-.mystery-seal { position: absolute; left: 50%; margin-left: -25px; top: 22px; width: 50px; height: 50px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d0624a, var(--seal) 60%, #8c2f25); box-shadow: 0 2px 0 rgba(0, 0, 0, .15); display: grid; place-items: center; color: #f3d6c8; font: italic 600 28px "EB Garamond", Georgia, serif; transform: rotate(-12deg); }
+.my-title { display: flex; gap: 14px; align-items: center; }
+.my-title .eyebrow { color: var(--seal); }
+.mystery-seal { flex: none; width: 52px; height: 52px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d0624a, var(--seal) 60%, #8c2f25); box-shadow: 0 2px 0 rgba(0, 0, 0, .15); display: grid; place-items: center; color: #f3d6c8; font: 800 24px Archivo, sans-serif; transform: rotate(-8deg); }
 .my-head + .hints { margin-top: 22px; }
 .my-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; }
 .my-points { text-align: right; line-height: 1; flex: none; }
@@ -447,20 +432,20 @@ kbd { font: 700 12.5px Archivo, sans-serif; border: 1px solid var(--line); borde
 .pip.bad { background: var(--bad); }
 .pip.ok { background: var(--good); }
 .hints { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.hint-card { background: #f3e9d2; color: #2e2014; border-radius: 12px; padding: 12px 16px 14px; position: relative; box-shadow: inset 0 0 0 1px rgba(58, 42, 28, .18); }
+.hint-card { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px 14px; position: relative; }
 .hint-card.new { animation: hint-in .4s ease both; }
 @keyframes hint-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .hint-card.after { opacity: .55; }
-.hint-k { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: #8a4a12; display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
-.hint-k .muted { color: #6b5a44; }
-.hint-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #2e2014; color: var(--tape); font-size: 12px; letter-spacing: 0; }
-.hint-t { font: 19px/1.35 "EB Garamond", Georgia, serif; display: flow-root; }
-.hint-t b { font-weight: 600; }
-.hint-t i { font-style: italic; color: #8a4a12; }
-.redact { display: inline-block; font: 700 11px Archivo, sans-serif; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: #6b5a44; background: rgba(58, 42, 28, .12); border-radius: 4px; padding: 4px 6px; vertical-align: 2px; cursor: help; }
+.hint-k { font-size: 12px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--brassink); display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
+.hint-k .muted { color: var(--mute); }
+.hint-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--brass); color: var(--wood); font-size: 12px; letter-spacing: 0; }
+.hint-t { font-size: 17px; line-height: 1.45; display: flow-root; }
+.hint-t b { font-weight: 700; }
+.hint-t i { font-style: normal; font-weight: 700; color: var(--brassink); }
+.redact { display: inline-block; font: 700 11px Archivo, sans-serif; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: var(--mute); background: var(--line); border-radius: 4px; padding: 4px 6px; vertical-align: 2px; cursor: help; }
 .redact { font-size: 0; } .redact::before { content: "hidden"; font-size: 11px; }
 .hint-flag { float: right; margin: 0 0 6px 14px; }
-.hint-flag img { width: 92px; height: 69px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px rgba(58, 42, 28, .2); }
+.hint-flag img { width: 92px; height: 69px; object-fit: cover; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
 .hint-btn { width: 100%; justify-content: flex-start; border-color: var(--line) !important; color: var(--ink) !important; }
 .hint-btn .cost { margin-left: auto; color: var(--bad); font-weight: 800; }
 .my-play { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: stretch; }
@@ -477,7 +462,7 @@ kbd { font: 700 12.5px Archivo, sans-serif; border: 1px solid var(--line); borde
 .result-card.win .eyebrow { color: var(--good); } .result-card.lose .eyebrow { color: var(--bad); }
 .result-ans { display: flex; gap: 16px; align-items: center; }
 .result-ans img { width: 96px; height: 72px; object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px var(--line); flex: none; }
-.result-ans h2 { font: 600 34px/1 "EB Garamond", Georgia, serif; letter-spacing: .04em; text-transform: uppercase; }
+.result-ans h2 { font-size: 34px; line-height: 1.02; }
 .result-score { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
 .result-score .score-big { color: var(--brassink); }
 .dist { display: grid; gap: 8px; }
@@ -527,9 +512,9 @@ kbd { font: 700 12.5px Archivo, sans-serif; border: 1px solid var(--line); borde
 #bn-env { display: none; }
 .hold-env #bn-env { display: inline; }
 .hold-env #bn-book { display: none; }
-.b-bubble { position: absolute; right: 18px; bottom: 268px; z-index: 2; width: max-content; max-width: 330px; background: #f6eedb; color: #2e2014; border: 1.5px solid #4a3826; border-radius: 16px; padding: 11px 16px 13px; box-shadow: 0 10px 24px rgba(0, 0, 0, .28); pointer-events: auto; }
-.b-bubble::after { content: ""; position: absolute; right: 96px; bottom: -9px; width: 16px; height: 16px; background: #f6eedb; border-right: 1.5px solid #4a3826; border-bottom: 1.5px solid #4a3826; transform: rotate(45deg); border-bottom-right-radius: 4px; }
-.b-name { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #8a4a12; }
+.b-bubble { position: absolute; right: 18px; bottom: 268px; z-index: 2; width: max-content; max-width: 330px; background: var(--tape); color: var(--tapeink); border-radius: 14px; padding: 11px 16px 13px; box-shadow: 0 10px 26px rgba(0, 0, 0, .35); pointer-events: auto; }
+.b-bubble::after { content: ""; position: absolute; right: 96px; bottom: -10px; border: 10px solid transparent; border-bottom: 0; border-top-color: var(--tape); }
+.b-name { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #8a6514; }
 .b-text { font: 19px/1.32 "EB Garamond", Georgia, serif; margin-top: 2px; min-height: 1.32em; }
 .barnaby-wrap.enter .b-bubble { animation: fade .35s ease .25s both; }
 

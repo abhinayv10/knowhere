@@ -1,4 +1,4 @@
-// The world as an antique chart: a flat Natural Earth map drawn on canvas with d3-geo.
+// The world as a chart on Tapdah's walnut: a flat Natural Earth map drawn on canvas with d3-geo.
 // It keeps the interface the app used for the old globe (flyTo, setZoom, styleFor, markers, labels,
 // onClick, onHover, projection.invert), and adds a dotted route line and a per-frame callback.
 (function () {
@@ -7,8 +7,6 @@
     { ll: [33, -43], text: "Atlantic Ocean" }, { ll: [-22, -18], text: "Atlantic Ocean" }, { ll: [-10, -118], text: "Pacific Ocean" },
     { ll: [-28, 172], text: "Pacific Ocean" }, { ll: [-24, 76], text: "Indian Ocean" }, { ll: [-60, 20], text: "Southern Ocean" },
   ];
-  // Compass points the rhumb lines radiate from, like on an old portolan chart.
-  const ROSES = [[22, -42], [-30, 70], [4, -150]];
 
   class WorldMap {
     constructor(canvas, opts) {
@@ -47,8 +45,8 @@
       const cs = getComputedStyle(document.documentElement);
       const v = (n) => cs.getPropertyValue(n).trim();
       this.colors = {
-        paper: v("--chart-paper"), sea: v("--sea"), ripple: v("--ripple"), land: v("--land"), coast: v("--coast"),
-        border: v("--land-border"), grat: v("--graticule"), rhumb: v("--rhumb"), ink: v("--chart-ink"),
+        sea: v("--sea"), land: v("--land"), coast: v("--coast"), edge: v("--chart-edge"),
+        border: v("--land-border"), grat: v("--graticule"), ink: v("--chart-ink"),
         label: v("--map-label"), halo: v("--map-halo"), oceanLabel: v("--ocean-label"), marker: v("--hl"),
       };
     }
@@ -136,36 +134,24 @@
       const ctx = this.bctx, c = this.colors, p = this.projection, k = this.zoom;
       const path = d3.geoPath(p, ctx);
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.fillStyle = c.paper; ctx.fillRect(0, 0, this.w, this.h);
+      ctx.clearRect(0, 0, this.w, this.h);
 
       // the sea, and everything inside the chart's edge
       ctx.save();
       ctx.beginPath(); path(SPHERE); ctx.fillStyle = c.sea; ctx.fill(); ctx.clip();
 
-      // rhumb lines
-      ctx.strokeStyle = c.rhumb; ctx.lineWidth = 0.7; ctx.beginPath();
-      const reach = Math.hypot(this.w, this.h) * 1.2;
-      for (const r of ROSES) {
-        const o = p([r[1], r[0]]); if (!o) continue;
-        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.moveTo(o[0], o[1]); ctx.lineTo(o[0] + Math.cos(a) * reach, o[1] + Math.sin(a) * reach); }
-      }
-      ctx.stroke();
       ctx.beginPath(); path(this.graticule); ctx.strokeStyle = c.grat; ctx.lineWidth = 0.6; ctx.stroke();
 
       // ocean names
       if (k < 2.6 && this.s0 * k > 100) {
         ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = c.oceanLabel;
-        ctx.font = `italic ${Math.round(Math.max(10, Math.min(19, this.s0 * k * 0.08)))}px "EB Garamond", Georgia, serif`;
+        ctx.font = `700 ${Math.round(Math.max(9, Math.min(13, this.s0 * k * 0.055)))}px Archivo, sans-serif`;
         if ("letterSpacing" in ctx) ctx.letterSpacing = "3px";
-        for (const o of OCEANS) { const q = p([o.ll[1], o.ll[0]]); if (q) ctx.fillText(o.text, q[0], q[1]); }
+        for (const o of OCEANS) { const q = p([o.ll[1], o.ll[0]]); if (q) ctx.fillText(o.text.toUpperCase(), q[0], q[1]); }
         if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       }
 
-      // coastal ripples: the hatched water lines engravers drew along every shore
-      ctx.lineJoin = "round"; ctx.strokeStyle = c.ripple;
-      ctx.beginPath(); path(this.land);
-      for (const [lw, a] of [[13, 0.07], [8, 0.11], [4, 0.2]]) { ctx.globalAlpha = a; ctx.lineWidth = lw; ctx.stroke(); }
-      ctx.globalAlpha = 1;
+      ctx.lineJoin = "round";
 
       // land, grouped by fill colour
       const groups = new Map(), strokes = [];
@@ -182,27 +168,20 @@
       for (const [f, col] of strokes) { ctx.beginPath(); path(f); ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke(); }
       ctx.restore();
 
-      // the chart's double-ruled edge
-      ctx.beginPath(); path(SPHERE); ctx.strokeStyle = c.ink; ctx.lineWidth = 3.2; ctx.stroke();
-      ctx.strokeStyle = c.paper; ctx.lineWidth = 1.2; ctx.stroke();
+      // the chart's edge: one fine rule
+      ctx.beginPath(); path(SPHERE); ctx.strokeStyle = c.edge; ctx.lineWidth = 1; ctx.stroke();
 
-      // the title, in the paper above the world when there's room
+      // the title, above the world when there's room: Tapdah's eyebrow and headline
       const top = this.h / 2 - this.cy * k + this.b[1] * k;
       if (k < 1.35 && top > 74) {
-        const a = Math.min(1, (1.35 - k) / 0.25), size = Math.round(Math.max(22, Math.min(36, top * 0.24))), y = top * 0.5;
-        ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = c.ink; ctx.strokeStyle = c.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = `600 ${size}px "EB Garamond", Georgia, serif`;
-        if ("letterSpacing" in ctx) ctx.letterSpacing = Math.round(size * 0.32) + "px";
-        const main = "THE WORLD", tw = ctx.measureText(main).width;
-        ctx.fillText(main, this.w / 2 + size * 0.16, y - (this.title ? size * 0.32 : 0));
+        const a = Math.min(1, (1.35 - k) / 0.25), size = Math.round(Math.max(22, Math.min(34, top * 0.22))), y = top - Math.min(top * 0.5, size * 1.9);
+        ctx.save(); ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        const ty = y - (this.title ? size * 0.36 : 0);
+        ctx.fillStyle = c.ink; ctx.font = `800 ${size}px Archivo, sans-serif`;
+        if ("letterSpacing" in ctx) ctx.letterSpacing = -Math.round(size * 0.02) + "px";
+        ctx.fillText("The world", this.w / 2, ty);
         if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
-        const ly = y - (this.title ? size * 0.32 : 0), half = tw / 2 + 18;
-        ctx.lineWidth = 1;
-        for (const sgn of [-1, 1]) {
-          ctx.beginPath(); ctx.moveTo(this.w / 2 + sgn * half, ly); ctx.lineTo(this.w / 2 + sgn * (half + 46), ly); ctx.stroke();
-          ctx.beginPath(); ctx.arc(this.w / 2 + sgn * (half + 50), ly, 2.2, 0, Math.PI * 2); ctx.fill();
-        }
-        if (this.title) { ctx.font = `italic ${Math.round(size * 0.5)}px "EB Garamond", Georgia, serif`; ctx.fillText(this.title, this.w / 2, y + size * 0.55); }
+        if (this.title) { ctx.globalAlpha = a * 0.7; ctx.font = `600 ${Math.round(size * 0.46)}px Archivo, sans-serif`; ctx.fillText(this.title, this.w / 2, y + size * 0.52); }
         ctx.restore();
       }
     }
@@ -238,15 +217,15 @@
         ctx.beginPath();
         if (m.square) { ctx.moveTo(x, y - r - 1); ctx.lineTo(x + r + 1, y); ctx.lineTo(x, y + r + 1); ctx.lineTo(x - r - 1, y); ctx.closePath(); }
         else ctx.arc(x, y, r, 0, 2 * Math.PI);
-        ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = m.ring || c.coast; ctx.stroke();
+        ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = m.ring || c.sea; ctx.stroke();
       }
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
       const spacing = "letterSpacing" in ctx;
       for (const l of this.labels) {
         const q = p([l.ll[1], l.ll[0]]); if (!q) continue;
         const text = l.small ? l.text : l.text.toUpperCase();
-        ctx.font = l.strong ? '600 17px "EB Garamond", Georgia, serif' : l.small ? 'italic 15px "EB Garamond", Georgia, serif' : '500 12px "EB Garamond", Georgia, serif';
-        if (spacing) ctx.letterSpacing = l.small ? "0px" : l.strong ? "2px" : "1.4px";
+        ctx.font = l.strong ? "800 15px Archivo, sans-serif" : l.small ? "600 13px Archivo, sans-serif" : "700 11px Archivo, sans-serif";
+        if (spacing) ctx.letterSpacing = l.small ? "0px" : l.strong ? "1.5px" : "1.2px";
         const yy = q[1] + (l.dy || 0);
         ctx.strokeStyle = c.halo; ctx.lineWidth = 4; ctx.strokeText(text, q[0], yy);
         ctx.fillStyle = l.color || c.label; ctx.fillText(text, q[0], yy);

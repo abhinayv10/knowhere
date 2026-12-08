@@ -26,9 +26,9 @@
       ink: { Europe: cssVar("--ink-eu"), Asia: cssVar("--ink-as"), Africa: cssVar("--ink-af"), Americas: cssVar("--ink-am"), Oceania: cssVar("--ink-oc") } };
     WASH = {};
   }
-  // The atlas is hand-tinted: each continent has its own ink, laid on thicker the better you know a country.
+  // Each continent has its own ink, laid on brighter the better you know a country.
   let WASH = {};
-  const WASH_STRENGTH = [0.34, 0.56, 0.78, 1];
+  const WASH_STRENGTH = [0.52, 0.7, 0.86, 1];
   function wash(region, lvl) {
     const k = region + lvl;
     return WASH[k] || (WASH[k] = d3.interpolateRgb(V.land, V.ink[region] || V.hl)(WASH_STRENGTH[lvl]));
@@ -68,7 +68,7 @@
   }
 
   const globe = new WorldMap($("#globe"), { items, borders: topojson.mesh(topo, geoms, (a, b) => a !== b), land: topojson.merge(topo, geoms.geometries) });
-  if (document.fonts) Promise.all(['600 19px "EB Garamond"', 'italic 16px "EB Garamond"'].map((f) => document.fonts.load(f))).then(() => globe.redraw()).catch(() => {});
+  if (document.fonts) Promise.all(['800 16px Archivo', '600 13px Archivo'].map((f) => document.fonts.load(f))).then(() => globe.redraw()).catch(() => {});
   const Guide = window.Guide;
   Guide.mount($("#globe-wrap"), globe);
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readTheme(); render(); });
@@ -669,7 +669,7 @@
         ${learnedCodes().length ? `<button class="btn ghost" data-act="practice">Practice more</button>` : ""}
       </div>`}</div>`;
     if (stamped.length) Guide.show({ text: `Expedition complete! That's ${stamped.join(" and ")} charted. I've stamped it in your journal.`, mood: "excited" });
-    else if (SES.mode === "check") Guide.show({ text: pct === 100 ? "Flawless! Those countries are on your map for good now." : pct >= 70 ? "Splendid. They're inked onto your map. I'll bring them back for review tomorrow." : "A tough round, but that's how maps get drawn. They'll come round again tomorrow.", mood: pct >= 70 ? "happy" : "concern" });
+    else if (SES.mode === "check") Guide.show({ text: pct === 100 ? "Flawless! Those countries are on your map for good now." : pct >= 70 ? "Splendid. They're lit up on your map. I'll bring them back for review tomorrow." : "A tough round, but that's how maps get drawn. They'll come round again tomorrow.", mood: pct >= 70 ? "happy" : "concern" });
     globeMastery(null); globeOverview(); setHint("");
   }
 
@@ -774,7 +774,7 @@
       ${step}
       ${mysteryCard()}
       <div class="card stack"><h3>By continent</h3><div>${regionRows}</div>${legend()}
-        <p class="muted" style="margin:0;font-size:13px">Each continent has its own ink. The better you know a country, the deeper its colour on the map.</p></div>
+        <p class="muted" style="margin:0;font-size:13px">Each continent has its own colour. The better you know a country, the brighter it is on the map.</p></div>
       ${recent.length ? `<div class="card stack"><h3>Recently charted</h3><div class="chips">${recent.map((k) => chip(k, true)).join("")}</div></div>` : ""}
       <div class="row"><button class="btn" data-act="browse">Browse all ${LIST.length} countries</button>${LOCAL.get("seenIntro") ? "" : `<button class="btn ghost" data-act="go" data-v="intro">New here? Read the introduction</button>`}</div>
     </div>`;
@@ -791,11 +791,11 @@
     panel.innerHTML = `<div class="stack fade-in">
       <section class="intro-hero"><div class="eyebrow">Welcome to the map room</div>
         <h1>Learn every country on Earth, a few at a time</h1>
-        <p>Mapdah teaches you all ${LIST.length} countries on an old-fashioned world map: where each one is, its capital, flag, languages, money and neighbours. Your map starts blank and fills in as you learn.</p>
+        <p>Mapdah teaches you all ${LIST.length} countries on a world map that lights up as you learn: where each one is, its capital, flag, languages, money and neighbours. Your map starts dark and lights up country by country.</p>
         <div class="row"><button class="btn primary" data-act="lesson">${started ? "Continue your expedition" : "Start your first expedition"}</button><button class="btn" data-act="mystery">Play today's mystery</button></div>
       </section>
-      <section class="intro-sec"><h2>Your atlas fills in as you learn</h2>
-        <p>Every country starts as blank paper. When you learn one, it's inked onto your map. Each continent has its own colour, and the better you know a country, the deeper its colour gets.</p>
+      <section class="intro-sec"><h2>Your atlas lights up as you learn</h2>
+        <p>Every country starts dark. When you learn one, it lights up on your map. Each continent has its own colour, and the better you know a country, the brighter it glows.</p>
         <div class="swatches"><div><i style="background:${V.land}"></i>Not yet charted</div>${LEVELS.map((l, i) => `<div><i style="background:${wash("Asia", i)}"></i>${l}</div>`).join("")}</div>
         <div class="legend" style="margin-top:12px">${REGIONS.map((r) => `<span><i style="background:${wash(r, 3)}"></i>${r === "Americas" ? "The Americas" : r}</span>`).join("")}</div>
       </section>
@@ -895,8 +895,8 @@
       ? (g.solved ? `Solved with ${g.hints}/5 hints and ${g.guesses.length} ${g.guesses.length === 1 ? "guess" : "guesses"}: <b>${g.score}</b> points.` : `Not solved today: it was ${esc(BY[g.code].name)}.`) + ` A new one arrives in ${untilTomorrow()}.`
       : started ? "You've started today's mystery. Finish it before midnight!"
       : "Professor Barnaby has a country sealed in an envelope. Five clues, from obscure to obvious: the fewer you need, the more points you score.";
-    return `<div class="card mystery-card stack"><div class="row"><div class="eyebrow">Daily game · #${mysteryNo()}</div></div><span class="mystery-seal" aria-hidden="true">?</span>
-      <h2>Mystery country</h2><p class="muted" style="margin:0">${txt}</p>
+    return `<div class="card mystery-card stack"><div class="my-title"><span class="mystery-seal" aria-hidden="true">?</span><div><div class="eyebrow">Daily game · #${mysteryNo()}</div><h2>Mystery country</h2></div></div>
+      <p class="muted">${txt}</p>
       <div class="row"><button class="btn ${g && g.done ? "" : "primary"}" data-act="mystery">${g && g.done ? "See result" : started ? "Continue" : "Play today's mystery"}</button>
       ${g && g.done ? `<button class="btn ghost" data-act="myPractice">Practice round</button>` : ""}</div></div>`;
   }
@@ -1306,6 +1306,7 @@
   function blitzPaint() {
     hoverOn = BL.over;
     const found = new Set(BL.found), inR = new Set(BL.codes);
+    globe.title = "";
     globe.styleFor = (k) => (found.has(k) ? { fill: V.found } : BL.over && inR.has(k) ? { fill: V.bad } : null);
     globe.markers = LIST.filter((c) => isSmall(c.code) && inR.has(c.code) && (found.has(c.code) || BL.over))
       .map((c) => ({ ll: c.ll, code: c.code, r: 3.5, color: found.has(c.code) ? V.found : V.bad }));
@@ -1561,7 +1562,7 @@
     return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`;
   }
   function mysteryPaint() {
-    hoverOn = true;
+    hoverOn = true; globe.title = "";
     const wrong = new Set(MY.guesses.filter((k) => k !== MY.code));
     const showAns = MY.done;
     globe.styleFor = (k) => (showAns && k === MY.code ? { fill: MY.solved ? V.found : V.hl, stroke: V.hlStroke } : wrong.has(k) ? { fill: V.bad } : null);

@@ -1,7 +1,7 @@
 {
   "name": "Mapdah",
   "short_name": "Mapdah",
-  "description": "Learn every country on an antique world map that fills in as you learn, and play the daily Mystery Country game.",
+  "description": "Learn every country on a world map that lights up as you learn, and play the daily Mystery Country game.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
