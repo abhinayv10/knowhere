@@ -19,10 +19,10 @@
   /* names the app reads */
   --muted: #6b5f55; --accent: #d4a537; --gold: #d4a537; --pink: #b8452f;
   /* the chart: drawn on Tapdah's walnut in both schemes. Uncharted land is quiet; what you learn lights up */
-  --sea: #1c130d; --land: #5a4333; --coast: rgba(243, 230, 207, .4); --land-border: rgba(243, 230, 207, .13);
+  --sea: #1c130d; --land: #6d5440; --coast: rgba(243, 230, 207, .4); --land-border: rgba(243, 230, 207, .13);
   --graticule: rgba(243, 230, 207, .055); --chart-ink: #f3e6cf; --chart-edge: rgba(243, 230, 207, .22);
   --map-label: #f7e9a6; --map-halo: rgba(28, 19, 13, .92); --ocean-label: rgba(243, 230, 207, .3);
-  --hl: #f7e9a6; --hl-stroke: #d4a537; --neighbor: #977650; --cap: #f7e9a6; --found: #8cc06a;
+  --hl: #f7e9a6; --hl-stroke: #d4a537; --neighbor: #a5845a; --cap: #f7e9a6; --found: #8cc06a;
   --m0: #ead9ae; --m1: #dcb866; --m2: #bb8a2e; --m3: #7d5418;
   --ink-eu: #d98a7c; --ink-as: #e2b65e; --ink-af: #a6bd76; --ink-am: #b49bcb; --ink-oc: #e59f73;
 }
