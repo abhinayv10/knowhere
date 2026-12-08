@@ -23,15 +23,14 @@
     V = { hl: cssVar("--hl"), hlStroke: cssVar("--hl-stroke"), neighbor: cssVar("--neighbor"), bad: cssVar("--bad"), good: cssVar("--good"),
       cap: cssVar("--cap"), found: cssVar("--found"), land: cssVar("--land"),
       m: [cssVar("--m0"), cssVar("--m1"), cssVar("--m2"), cssVar("--m3")], muted: cssVar("--muted"),
-      ink: { Europe: cssVar("--ink-eu"), Asia: cssVar("--ink-as"), Africa: cssVar("--ink-af"), Americas: cssVar("--ink-am"), Oceania: cssVar("--ink-oc") } };
+      inked: cssVar("--inked") };
     WASH = {};
   }
-  // Each continent has its own ink, laid on brighter the better you know a country.
+  // One sepia ink for the whole world, laid on deeper the better you know a country. (region is kept for callers.)
   let WASH = {};
-  const WASH_STRENGTH = [0.52, 0.7, 0.86, 1];
+  const WASH_STRENGTH = [0.3, 0.52, 0.76, 1];
   function wash(region, lvl) {
-    const k = region + lvl;
-    return WASH[k] || (WASH[k] = d3.interpolateRgb(V.land, V.ink[region] || V.hl)(WASH_STRENGTH[lvl]));
+    return WASH[lvl] || (WASH[lvl] = d3.interpolateRgb(V.land, V.inked)(WASH_STRENGTH[lvl]));
   }
   readTheme();
 
@@ -669,7 +668,7 @@
         ${learnedCodes().length ? `<button class="btn ghost" data-act="practice">Practice more</button>` : ""}
       </div>`}</div>`;
     if (stamped.length) Guide.show({ text: `Expedition complete! That's ${stamped.join(" and ")} charted. I've stamped it in your journal.`, mood: "excited" });
-    else if (SES.mode === "check") Guide.show({ text: pct === 100 ? "Flawless! Those countries are on your map for good now." : pct >= 70 ? "Splendid. They're lit up on your map. I'll bring them back for review tomorrow." : "A tough round, but that's how maps get drawn. They'll come round again tomorrow.", mood: pct >= 70 ? "happy" : "concern" });
+    else if (SES.mode === "check") Guide.show({ text: pct === 100 ? "Flawless! Those countries are on your map for good now." : pct >= 70 ? "Splendid. They're inked onto your map. I'll bring them back for review tomorrow." : "A tough round, but that's how maps get drawn. They'll come round again tomorrow.", mood: pct >= 70 ? "happy" : "concern" });
     globeMastery(null); globeOverview(); setHint("");
   }
 
@@ -774,7 +773,7 @@
       ${step}
       ${mysteryCard()}
       <div class="card stack"><h3>By continent</h3><div>${regionRows}</div>${legend()}
-        <p class="muted" style="margin:0;font-size:13px">Each continent has its own colour. The better you know a country, the brighter it is on the map.</p></div>
+        <p class="muted" style="margin:0;font-size:13px">The better you know a country, the deeper its ink on the map.</p></div>
       ${recent.length ? `<div class="card stack"><h3>Recently charted</h3><div class="chips">${recent.map((k) => chip(k, true)).join("")}</div></div>` : ""}
       <div class="row"><button class="btn" data-act="browse">Browse all ${LIST.length} countries</button>${LOCAL.get("seenIntro") ? "" : `<button class="btn ghost" data-act="go" data-v="intro">New here? Read the introduction</button>`}</div>
     </div>`;
@@ -782,7 +781,7 @@
     const dayLine = DAY_LINES[today().slice(5)];
     if (dayLine && LOCAL.get("dayLine") !== today()) { LOCAL.set("dayLine", today()); Guide.show({ text: dayLine[0], mood: dayLine[1] }); }
     else Guide.show({ mood: "idle" });
-    setHint(learned.length ? "Coloured countries are the ones you've charted · click any country" : "Drag to move · scroll or pinch to zoom · click any country");
+    setHint(learned.length ? "Inked countries are the ones you've charted · click any country" : "Drag to move · scroll or pinch to zoom · click any country");
   }
 
   // ---------------------------------------------------------------- introduction (mirrors Tapdah's)
@@ -791,13 +790,12 @@
     panel.innerHTML = `<div class="stack fade-in">
       <section class="intro-hero"><div class="eyebrow">Welcome to the map room</div>
         <h1>Learn every country on Earth, a few at a time</h1>
-        <p>Mapdah teaches you all ${LIST.length} countries on a world map that lights up as you learn: where each one is, its capital, flag, languages, money and neighbours. Your map starts dark and lights up country by country.</p>
+        <p>Mapdah teaches you all ${LIST.length} countries on an antique world map: where each one is, its capital, flag, languages, money and neighbours. Your map starts blank and is inked in as you learn.</p>
         <div class="row"><button class="btn primary" data-act="lesson">${started ? "Continue your expedition" : "Start your first expedition"}</button><button class="btn" data-act="mystery">Play today's mystery</button></div>
       </section>
-      <section class="intro-sec"><h2>Your atlas lights up as you learn</h2>
-        <p>Every country starts dark. When you learn one, it lights up on your map. Each continent has its own colour, and the better you know a country, the brighter it glows.</p>
+      <section class="intro-sec"><h2>Your atlas fills in as you learn</h2>
+        <p>Every country starts as blank parchment. When you learn one, it's inked onto your map, and the better you know it, the deeper the ink.</p>
         <div class="swatches"><div><i style="background:${V.land}"></i>Not yet charted</div>${LEVELS.map((l, i) => `<div><i style="background:${wash("Asia", i)}"></i>${l}</div>`).join("")}</div>
-        <div class="legend" style="margin-top:12px">${REGIONS.map((r) => `<span><i style="background:${wash(r, 3)}"></i>${r === "Americas" ? "The Americas" : r}</span>`).join("")}</div>
       </section>
       <section class="intro-sec"><h2>How the learning works</h2>
         <ol class="num-steps">

@@ -1,6 +1,6 @@
 # Mapdah
 
-A geography trainer built around a world map that lights up as you learn: go on expeditions region by region, keep countries fresh with spaced-repetition quizzes, and play the daily Mystery Country game.
+A geography trainer built around an antique world map that fills in as you learn: go on expeditions region by region, keep countries fresh with spaced-repetition quizzes, and play the daily Mystery Country game.
 
 **Play it:** https://abhinayv10.github.io/mapdah/. It works offline and can be installed on a phone ("Add to Home screen").
 

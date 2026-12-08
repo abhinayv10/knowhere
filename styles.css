@@ -1,7 +1,7 @@
 /* Mapdah
-   IDEA a geographer's map room next door to Tapdah's telegraph office: the world drawn on the same walnut, lighting up country by country as you learn it
-   COLOUR shared with Tapdah: walnut #2b1d15, brass #d4a537, paper tape #f7e9a6. Mapdah's own: one ink per continent, and Barnaby's red wax seal
-   TYPE Archivo (shared with Tapdah) everywhere, EB Garamond only for Barnaby's voice */
+   IDEA a geographer's map room next door to Tapdah's telegraph office: an old engraved world map laid on the same walnut, inked in country by country as you learn it
+   COLOUR shared with Tapdah: walnut #2b1d15, brass #d4a537, paper tape #f7e9a6. Mapdah's own: aged parchment, one sepia ink, and Barnaby's red wax seal
+   TYPE Archivo (shared with Tapdah) everywhere, the map included; EB Garamond only for Barnaby's voice */
 @font-face { font-family: "Archivo"; font-weight: 100 900; src: url(fonts/archivo-latin.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Archivo"; font-weight: 100 900; src: url(fonts/archivo-ext.woff2) format("woff2"); font-display: swap; unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "EB Garamond"; font-weight: 400 800; src: url(fonts/garamond-latin.woff2) format("woff2"); font-display: swap; unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -18,13 +18,12 @@
   --good: #3d7a34; --bad: #c2412f; --good-bg: rgba(61, 122, 52, .08); --bad-bg: rgba(194, 65, 47, .07);
   /* names the app reads */
   --muted: #6b5f55; --accent: #d4a537; --gold: #d4a537; --pink: #b8452f;
-  /* the chart: drawn on Tapdah's walnut in both schemes. Uncharted land is quiet; what you learn lights up */
-  --sea: #1c130d; --land: #6d5440; --coast: rgba(243, 230, 207, .4); --land-border: rgba(243, 230, 207, .13);
-  --graticule: rgba(243, 230, 207, .055); --chart-ink: #f3e6cf; --chart-edge: rgba(243, 230, 207, .22);
-  --map-label: #f7e9a6; --map-halo: rgba(28, 19, 13, .92); --ocean-label: rgba(243, 230, 207, .3);
-  --hl: #f7e9a6; --hl-stroke: #d4a537; --neighbor: #a5845a; --cap: #f7e9a6; --found: #8cc06a;
+  /* the chart: an aged parchment map on Tapdah's walnut, the same in both schemes. One sepia ink for every country you learn */
+  --sea: #c7b086; --land: #ecdcb4; --coast: #4e3520; --land-border: rgba(78, 53, 32, .42); --ripple: rgba(78, 53, 32, .3);
+  --graticule: rgba(78, 53, 32, .14); --rhumb: rgba(78, 53, 32, .085); --chart-ink: #4e3520; --chart-title: #f3e6cf;
+  --map-label: #3a2614; --map-halo: rgba(236, 220, 180, .92); --ocean-label: rgba(78, 53, 32, .5);
+  --inked: #9a5a2b; --hl: #dca536; --hl-stroke: #3a2614; --neighbor: #d3b880; --cap: #3a2614; --found: #7d9a4e;
   --m0: #ead9ae; --m1: #dcb866; --m2: #bb8a2e; --m3: #7d5418;
-  --ink-eu: #d98a7c; --ink-as: #e2b65e; --ink-af: #a6bd76; --ink-am: #b49bcb; --ink-oc: #e59f73;
 }
 @media (prefers-color-scheme: dark) {
   :root {

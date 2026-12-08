@@ -1,4 +1,4 @@
-// The world as a chart on Tapdah's walnut: a flat Natural Earth map drawn on canvas with d3-geo.
+// The world as an old engraved chart laid on Tapdah's walnut: a flat Natural Earth map drawn on canvas with d3-geo.
 // It keeps the interface the app used for the old globe (flyTo, setZoom, styleFor, markers, labels,
 // onClick, onHover, projection.invert), and adds a dotted route line and a per-frame callback.
 (function () {
@@ -8,6 +8,26 @@
     { ll: [-28, 172], text: "Pacific Ocean" }, { ll: [-24, 76], text: "Indian Ocean" }, { ll: [-60, 20], text: "Southern Ocean" },
   ];
 
+  // Compass points the rhumb lines radiate from, like on an old portolan chart.
+  const ROSES = [[22, -42], [-30, 70], [4, -150]];
+  // Old stains on the parchment: [lat, lng, size, strength]. They stay put on the map as you pan.
+  const STAINS = [[52, -150, 0.5, 0.1], [-38, -78, 0.42, 0.08], [8, 62, 0.34, 0.07], [64, 92, 0.38, 0.07], [-48, 128, 0.3, 0.09], [30, -20, 0.22, 0.06]];
+
+  // A tile of paper grain, made once: fine speckle plus a few longer fibres.
+  function paperGrain() {
+    const c = document.createElement("canvas"), n = 220; c.width = c.height = n;
+    const g = c.getContext("2d"), img = g.createImageData(n, n);
+    let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < n * n; i++) {
+      const v = rnd(), o = i * 4;
+      img.data[o] = 96; img.data[o + 1] = 66; img.data[o + 2] = 34; img.data[o + 3] = v > 0.985 ? 70 : v * 26;
+    }
+    g.putImageData(img, 0, 0);
+    g.strokeStyle = "rgba(96, 66, 34, .08)"; g.lineWidth = 0.6;
+    for (let i = 0; i < 40; i++) { const x = rnd() * n, y = rnd() * n, a = rnd() * Math.PI, l = 6 + rnd() * 14; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    return c;
+  }
+
   class WorldMap {
     constructor(canvas, opts) {
       this.canvas = canvas;
@@ -16,6 +36,7 @@
       this.borders = opts.borders;        // inner borders (MultiLineString)
       this.land = opts.land;              // all land merged, for coastlines
       this.base = document.createElement("canvas");
+      this.grain = paperGrain();
       this.bctx = this.base.getContext("2d");
       this.proj0 = d3.geoNaturalEarth1().rotate([-11, 0]).precision(0.4);
       this.projection = d3.geoNaturalEarth1().rotate([-11, 0]).precision(0.4);
@@ -45,8 +66,8 @@
       const cs = getComputedStyle(document.documentElement);
       const v = (n) => cs.getPropertyValue(n).trim();
       this.colors = {
-        sea: v("--sea"), land: v("--land"), coast: v("--coast"), edge: v("--chart-edge"),
-        border: v("--land-border"), grat: v("--graticule"), ink: v("--chart-ink"),
+        sea: v("--sea"), land: v("--land"), coast: v("--coast"), ripple: v("--ripple"), rhumb: v("--rhumb"),
+        border: v("--land-border"), grat: v("--graticule"), ink: v("--chart-ink"), title: v("--chart-title"),
         label: v("--map-label"), halo: v("--map-halo"), oceanLabel: v("--ocean-label"), marker: v("--hl"),
       };
     }
@@ -140,7 +161,25 @@
       ctx.save();
       ctx.beginPath(); path(SPHERE); ctx.fillStyle = c.sea; ctx.fill(); ctx.clip();
 
+      // rhumb lines
+      ctx.strokeStyle = c.rhumb; ctx.lineWidth = 0.7; ctx.beginPath();
+      const reach = Math.hypot(this.w, this.h) * 1.2;
+      for (const r of ROSES) {
+        const o = p([r[1], r[0]]); if (!o) continue;
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.moveTo(o[0], o[1]); ctx.lineTo(o[0] + Math.cos(a) * reach, o[1] + Math.sin(a) * reach); }
+      }
+      ctx.stroke();
+
       ctx.beginPath(); path(this.graticule); ctx.strokeStyle = c.grat; ctx.lineWidth = 0.6; ctx.stroke();
+
+      // coastal ripples: the engraver's water lines, three thin rings around every shore
+      ctx.lineJoin = "round";
+      const rk = Math.min(1.6, Math.sqrt(k));
+      for (const w of [15, 10, 5.5]) {
+        ctx.beginPath(); path(this.land);
+        ctx.strokeStyle = c.ripple; ctx.lineWidth = w * rk; ctx.stroke();
+        ctx.strokeStyle = c.sea; ctx.lineWidth = w * rk - 1.3; ctx.stroke();
+      }
 
       // ocean names
       if (k < 2.6 && this.s0 * k > 100) {
@@ -150,8 +189,6 @@
         for (const o of OCEANS) { const q = p([o.ll[1], o.ll[0]]); if (q) ctx.fillText(o.text.toUpperCase(), q[0], q[1]); }
         if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       }
-
-      ctx.lineJoin = "round";
 
       // land, grouped by fill colour
       const groups = new Map(), strokes = [];
@@ -166,10 +203,26 @@
       ctx.beginPath(); path(this.borders); ctx.strokeStyle = c.border; ctx.lineWidth = 0.7; ctx.setLineDash(k > 3 ? [3, 2] : []); ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); path(this.land); ctx.strokeStyle = c.coast; ctx.lineWidth = 0.9; ctx.stroke();
       for (const [f, col] of strokes) { ctx.beginPath(); path(f); ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke(); }
+
+      // age: stains, grain, and edges browned by years of handling
+      ctx.globalCompositeOperation = "multiply";
+      for (const [lat, lng, size, a] of STAINS) {
+        const q = p([lng, lat]); if (!q) continue;
+        const r = this.s0 * k * size, g = ctx.createRadialGradient(q[0], q[1], r * 0.1, q[0], q[1], r);
+        g.addColorStop(0, `rgba(150, 105, 50, ${a})`); g.addColorStop(0.75, `rgba(150, 105, 50, ${a * 0.6})`); g.addColorStop(1, "rgba(150, 105, 50, 0)");
+        ctx.fillStyle = g; ctx.fillRect(q[0] - r, q[1] - r, r * 2, r * 2);
+      }
+      ctx.fillStyle = ctx.createPattern(this.grain, "repeat"); ctx.fillRect(0, 0, this.w, this.h);
+      const sb = path.bounds(SPHERE), scx = (sb[0][0] + sb[1][0]) / 2, scy = (sb[0][1] + sb[1][1]) / 2, sr = Math.max(sb[1][0] - sb[0][0], sb[1][1] - sb[0][1]) / 2;
+      const vg = ctx.createRadialGradient(scx, scy, sr * 0.45, scx, scy, sr * 1.02);
+      vg.addColorStop(0, "rgba(120, 78, 36, 0)"); vg.addColorStop(0.75, "rgba(120, 78, 36, .12)"); vg.addColorStop(1, "rgba(110, 68, 28, .45)");
+      ctx.fillStyle = vg; ctx.fillRect(0, 0, this.w, this.h);
+      ctx.globalCompositeOperation = "source-over";
       ctx.restore();
 
-      // the chart's edge: one fine rule
-      ctx.beginPath(); path(SPHERE); ctx.strokeStyle = c.edge; ctx.lineWidth = 1; ctx.stroke();
+      // the chart's double-ruled edge
+      ctx.beginPath(); path(SPHERE); ctx.strokeStyle = c.ink; ctx.lineWidth = 4; ctx.stroke();
+      ctx.strokeStyle = c.land; ctx.lineWidth = 1.2; ctx.stroke();
 
       // the title, above the world when there's room: Tapdah's eyebrow and headline
       const top = this.h / 2 - this.cy * k + this.b[1] * k;
@@ -177,7 +230,7 @@
         const a = Math.min(1, (1.35 - k) / 0.25), size = Math.round(Math.max(22, Math.min(34, top * 0.22))), y = top - Math.min(top * 0.5, size * 1.9);
         ctx.save(); ctx.globalAlpha = a; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         const ty = y - (this.title ? size * 0.36 : 0);
-        ctx.fillStyle = c.ink; ctx.font = `800 ${size}px Archivo, sans-serif`;
+        ctx.fillStyle = c.title; ctx.font = `800 ${size}px Archivo, sans-serif`;
         if ("letterSpacing" in ctx) ctx.letterSpacing = -Math.round(size * 0.02) + "px";
         ctx.fillText("The world", this.w / 2, ty);
         if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
@@ -217,7 +270,7 @@
         ctx.beginPath();
         if (m.square) { ctx.moveTo(x, y - r - 1); ctx.lineTo(x + r + 1, y); ctx.lineTo(x, y + r + 1); ctx.lineTo(x - r - 1, y); ctx.closePath(); }
         else ctx.arc(x, y, r, 0, 2 * Math.PI);
-        ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = m.ring || c.sea; ctx.stroke();
+        ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = m.ring || c.coast; ctx.stroke();
       }
       ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
       const spacing = "letterSpacing" in ctx;
