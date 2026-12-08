@@ -1,11 +1,16 @@
-// The world as an old engraved chart laid on Tapdah's walnut: a flat Natural Earth map drawn on canvas with d3-geo.
+// The world as an old engraved wall map laid on Tapdah's walnut: a rectangular Miller map drawn on canvas with d3-geo.
 // It keeps the interface the app used for the old globe (flyTo, setZoom, styleFor, markers, labels,
 // onClick, onHover, projection.invert), and adds a dotted route line and a per-frame callback.
 (function () {
-  const SPHERE = { type: "Sphere" };
+  // Miller's cylindrical projection: the rectangular world of an old wall map, kinder to the far north than Mercator.
+  function millerRaw(l, p) { return [l, 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * p))]; }
+  millerRaw.invert = (x, y) => [x, 2.5 * Math.atan(Math.exp(0.8 * y)) - 0.625 * Math.PI];
+  // The sheet runs from the top of Greenland down past Cape Horn into the Southern Ocean.
+  const NORTH = 84, SOUTH = -62, RAD = Math.PI / 180;
+  const millerY = (lat) => millerRaw(0, lat * RAD)[1];
   const OCEANS = [
-    { ll: [33, -43], text: "Atlantic Ocean" }, { ll: [-22, -18], text: "Atlantic Ocean" }, { ll: [-10, -118], text: "Pacific Ocean" },
-    { ll: [-28, 172], text: "Pacific Ocean" }, { ll: [-24, 76], text: "Indian Ocean" }, { ll: [-60, 20], text: "Southern Ocean" },
+    { ll: [29, -48], text: "Atlantic Ocean" }, { ll: [-36, -14], text: "Atlantic Ocean" }, { ll: [-12, -122], text: "Pacific Ocean" },
+    { ll: [-30, 78], text: "Indian Ocean" }, { ll: [-55, 30], text: "Southern Ocean" },
   ];
 
   // Compass points the rhumb lines radiate from, like on an old portolan chart.
@@ -38,8 +43,8 @@
       this.base = document.createElement("canvas");
       this.grain = paperGrain();
       this.bctx = this.base.getContext("2d");
-      this.proj0 = d3.geoNaturalEarth1().rotate([-11, 0]).precision(0.4);
-      this.projection = d3.geoNaturalEarth1().rotate([-11, 0]).precision(0.4);
+      this.proj0 = d3.geoProjection(millerRaw).rotate([-11, 0]).precision(0.4);
+      this.projection = d3.geoProjection(millerRaw).rotate([-11, 0]).precision(0.4);
       this.graticule = d3.geoGraticule().step([30, 30])();
       this.cx = 0; this.cy = 0;           // view centre, in unzoomed map pixels from the map's centre
       this.zoom = 1;
@@ -82,10 +87,12 @@
       for (const c of [this.canvas, this.base]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
       this.canvas.style.width = w + "px"; this.canvas.style.height = h + "px";
       const pad = Math.max(14, Math.min(w, h) * 0.04);
-      this.proj0.scale(1).translate([0, 0]).fitExtent([[pad, pad], [w - pad, h - pad]], SPHERE);
-      this.s0 = this.proj0.scale(); this.t0 = this.proj0.translate();
-      const b = d3.geoPath(this.proj0).bounds(SPHERE);
-      this.b = [b[0][0] - this.t0[0], b[0][1] - this.t0[1], b[1][0] - this.t0[0], b[1][1] - this.t0[1]];
+      // fit the sheet (2π wide, from NORTH to SOUTH tall) inside the pane, leaving room for the border
+      const yN = -millerY(NORTH), yS = -millerY(SOUTH), edge = pad + 9;
+      const s0 = Math.min((w - 2 * edge) / (2 * Math.PI), (h - 2 * edge) / (yS - yN));
+      this.proj0.scale(s0).translate([w / 2, h / 2]);
+      this.s0 = s0; this.t0 = this.proj0.translate();
+      this.b = [-Math.PI * s0, yN * s0, Math.PI * s0, yS * s0];   // the sheet, in pixels from the map's centre
       if (old) { this.cx *= this.s0 / old; this.cy *= this.s0 / old; }
       this.redraw();
     }
@@ -102,6 +109,11 @@
     }
     _offset(ll) { const p = this.proj0([ll[1], ll[0]]); return p ? [p[0] - this.t0[0], p[1] - this.t0[1]] : [0, 0]; }
     redraw() { this.dirty = true; }
+    // The sheet's rectangle on screen right now: [x0, y0, x1, y1].
+    _rect() {
+      const k = this.zoom, ox = this.w / 2 - this.cx * k, oy = this.h / 2 - this.cy * k;
+      return [ox + this.b[0] * k, oy + this.b[1] * k, ox + this.b[2] * k, oy + this.b[3] * k];
+    }
     center() { const p = this.proj0.invert([this.t0[0] + this.cx, this.t0[1] + this.cy]) || [0, 0]; return [p[0], p[1]]; }
     project(ll) { this._apply(); return this.projection([ll[1], ll[0]]); }
     // The old globe's zoom numbers, turned into the same amount of detail on the flat map.
@@ -159,7 +171,8 @@
 
       // the sea, and everything inside the chart's edge
       ctx.save();
-      ctx.beginPath(); path(SPHERE); ctx.fillStyle = c.sea; ctx.fill(); ctx.clip();
+      const [X0, Y0, X1, Y1] = this._rect();
+      ctx.beginPath(); ctx.rect(X0, Y0, X1 - X0, Y1 - Y0); ctx.fillStyle = c.sea; ctx.fill(); ctx.clip();
 
       // rhumb lines
       ctx.strokeStyle = c.rhumb; ctx.lineWidth = 0.7; ctx.beginPath();
@@ -182,10 +195,10 @@
       }
 
       // ocean names
-      if (k < 2.6 && this.s0 * k > 100) {
+      if (k < 2.6 && this.s0 * k > 75) {
         ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = c.oceanLabel;
-        ctx.font = `700 ${Math.round(Math.max(9, Math.min(13, this.s0 * k * 0.055)))}px Archivo, sans-serif`;
-        if ("letterSpacing" in ctx) ctx.letterSpacing = "3px";
+        ctx.font = `700 ${Math.round(Math.max(9, Math.min(13, this.s0 * k * 0.075)))}px Archivo, sans-serif`;
+        if ("letterSpacing" in ctx) ctx.letterSpacing = "2px";
         for (const o of OCEANS) { const q = p([o.ll[1], o.ll[0]]); if (q) ctx.fillText(o.text.toUpperCase(), q[0], q[1]); }
         if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
       }
@@ -213,16 +226,32 @@
         ctx.fillStyle = g; ctx.fillRect(q[0] - r, q[1] - r, r * 2, r * 2);
       }
       ctx.fillStyle = ctx.createPattern(this.grain, "repeat"); ctx.fillRect(0, 0, this.w, this.h);
-      const sb = path.bounds(SPHERE), scx = (sb[0][0] + sb[1][0]) / 2, scy = (sb[0][1] + sb[1][1]) / 2, sr = Math.max(sb[1][0] - sb[0][0], sb[1][1] - sb[0][1]) / 2;
-      const vg = ctx.createRadialGradient(scx, scy, sr * 0.45, scx, scy, sr * 1.02);
-      vg.addColorStop(0, "rgba(120, 78, 36, 0)"); vg.addColorStop(0.75, "rgba(120, 78, 36, .12)"); vg.addColorStop(1, "rgba(110, 68, 28, .45)");
-      ctx.fillStyle = vg; ctx.fillRect(0, 0, this.w, this.h);
+      // browned edges: each side of the sheet darkens toward its border
+      const band = Math.min(X1 - X0, Y1 - Y0) * 0.16;
+      for (const [ax, ay, bx, by] of [[X0, 0, X0 + band, 0], [X1, 0, X1 - band, 0], [0, Y0, 0, Y0 + band], [0, Y1, 0, Y1 - band]]) {
+        const g = ctx.createLinearGradient(ax, ay, bx, by);
+        g.addColorStop(0, "rgba(110, 68, 28, .42)"); g.addColorStop(0.35, "rgba(120, 78, 36, .14)"); g.addColorStop(1, "rgba(120, 78, 36, 0)");
+        ctx.fillStyle = g; ctx.fillRect(X0, Y0, X1 - X0, Y1 - Y0);
+      }
       ctx.globalCompositeOperation = "source-over";
       ctx.restore();
 
-      // the chart's double-ruled edge
-      ctx.beginPath(); path(SPHERE); ctx.strokeStyle = c.ink; ctx.lineWidth = 4; ctx.stroke();
-      ctx.strokeStyle = c.land; ctx.lineWidth = 1.2; ctx.stroke();
+      // the border: a graduated frame of alternating bars every 10 degrees, between two rules
+      const bw = 7;
+      ctx.fillStyle = c.land;
+      ctx.fillRect(X0 - bw, Y0 - bw, X1 - X0 + 2 * bw, bw); ctx.fillRect(X0 - bw, Y1, X1 - X0 + 2 * bw, bw);
+      ctx.fillRect(X0 - bw, Y0, bw, Y1 - Y0); ctx.fillRect(X1, Y0, bw, Y1 - Y0);
+      ctx.fillStyle = c.ink;
+      const step = (X1 - X0) / 36;
+      for (let i = 0; i < 36; i += 2) { ctx.fillRect(X0 + i * step, Y0 - bw, step, bw); ctx.fillRect(X0 + i * step, Y1, step, bw); }
+      const ky = (lat) => this.h / 2 + (-millerY(lat) * this.s0 - this.cy) * k;
+      for (let lat = SOUTH, i = 0; lat < NORTH; lat += 10, i++) {
+        if (i % 2) continue;
+        const ya = ky(Math.min(NORTH, lat + 10)), yb = ky(lat);
+        ctx.fillRect(X0 - bw, ya, bw, yb - ya); ctx.fillRect(X1, ya, bw, yb - ya);
+      }
+      ctx.strokeStyle = c.ink; ctx.lineWidth = 1; ctx.strokeRect(X0 - 0.5, Y0 - 0.5, X1 - X0 + 1, Y1 - Y0 + 1);
+      ctx.lineWidth = 2.5; ctx.strokeRect(X0 - bw - 1.25, Y0 - bw - 1.25, X1 - X0 + 2 * bw + 2.5, Y1 - Y0 + 2 * bw + 2.5);
 
       // the title, above the world when there's room: Tapdah's eyebrow and headline
       const top = this.h / 2 - this.cy * k + this.b[1] * k;
@@ -292,7 +321,8 @@
       const p = this.projection, ll = p.invert([x, y]);
       if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return null;
       const back = p(ll);
-      if (!back || Math.hypot(back[0] - x, back[1] - y) > 1.5) return null;   // outside the chart's edge
+      if (!back || Math.hypot(back[0] - x, back[1] - y) > 1.5) return null;
+      const r = this._rect(); if (x < r[0] || x > r[2] || y < r[1] || y > r[3]) return null;   // off the sheet
       for (const m of this.markers) {
         if (!m.code) continue;
         const q = p([m.ll[1], m.ll[0]]);
