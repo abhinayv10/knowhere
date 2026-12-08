@@ -1,14 +1,14 @@
 {
   "name": "Globenaut",
   "short_name": "Globenaut",
-  "description": "Learn every country on an interactive globe, 5 a day, and play the daily Mystery Country game.",
+  "description": "Learn every country on an antique world map that fills in as you learn, and play the daily Mystery Country game.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#1b130c",
-  "theme_color": "#1b130c",
+  "background_color": "#2b1d15",
+  "theme_color": "#2b1d15",
   "categories": ["education", "games"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

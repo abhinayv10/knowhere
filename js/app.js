@@ -21,8 +21,17 @@
   let V = {};
   function readTheme() {
     V = { hl: cssVar("--hl"), hlStroke: cssVar("--hl-stroke"), neighbor: cssVar("--neighbor"), bad: cssVar("--bad"), good: cssVar("--good"),
-      cap: cssVar("--cap"), found: cssVar("--found"),
-      m: [cssVar("--m0"), cssVar("--m1"), cssVar("--m2"), cssVar("--m3")], muted: cssVar("--muted") };
+      cap: cssVar("--cap"), found: cssVar("--found"), land: cssVar("--land"),
+      m: [cssVar("--m0"), cssVar("--m1"), cssVar("--m2"), cssVar("--m3")], muted: cssVar("--muted"),
+      ink: { Europe: cssVar("--ink-eu"), Asia: cssVar("--ink-as"), Africa: cssVar("--ink-af"), Americas: cssVar("--ink-am"), Oceania: cssVar("--ink-oc") } };
+    WASH = {};
+  }
+  // The atlas is hand-tinted: each continent has its own ink, laid on thicker the better you know a country.
+  let WASH = {};
+  const WASH_STRENGTH = [0.34, 0.56, 0.78, 1];
+  function wash(region, lvl) {
+    const k = region + lvl;
+    return WASH[k] || (WASH[k] = d3.interpolateRgb(V.land, V.ink[region] || V.hl)(WASH_STRENGTH[lvl]));
   }
   readTheme();
 
@@ -58,8 +67,10 @@
     return Math.max(1, Math.min(4.2, 0.2 / Math.sin(Math.min(a, 1.4))));
   }
 
-  const globe = new Globe($("#globe"), { items, borders: topojson.mesh(topo, geoms, (a, b) => a !== b) });
-  if (document.fonts) document.fonts.load('16px "VT323"').then(() => globe.redraw()).catch(() => {});
+  const globe = new WorldMap($("#globe"), { items, borders: topojson.mesh(topo, geoms, (a, b) => a !== b), land: topojson.merge(topo, geoms.geometries) });
+  if (document.fonts) Promise.all(['600 19px "EB Garamond"', 'italic 16px "EB Garamond"'].map((f) => document.fonts.load(f))).then(() => globe.redraw()).catch(() => {});
+  const Guide = window.Guide;
+  Guide.mount($("#globe-wrap"), globe);
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readTheme(); render(); });
 
   // ---------------------------------------------------------------- state
@@ -79,7 +90,7 @@
     return codes;
   }
   function fresh() {
-    return { v: 1, epoch: 0, settings: { goal: 5, order: "regional", typing: true, capMap: true }, settingsT: 0, curriculum: buildCurriculum("regional"),
+    return { v: 1, epoch: 0, settings: { goal: 5, order: "regional", typing: true, capMap: true, guide: true }, settingsT: 0, curriculum: buildCurriculum("regional"),
       learned: {}, days: {}, streak: { count: 0, last: null }, drill: {}, blitz: {}, mystery: {} };
   }
   function load() {
@@ -204,7 +215,7 @@
   function smallMarkers(colorFor) {
     return LIST.filter((c) => isSmall(c.code)).map((c) => ({ ll: c.ll, code: c.code, r: S.learned[c.code] ? 3.5 : 2.2, color: colorFor(c.code) }));
   }
-  function masteryFill(code) { const L = S.learned[code]; return L ? V.m[level(L.box)] : null; }
+  function masteryFill(code) { const L = S.learned[code]; return L ? wash(BY[code].region, level(L.box)) : null; }
   // Capital city: a small dark-ringed dot with its name underneath.
   function addCapital(code, pulse) {
     const k = CAP[code]; if (!k || isSmall(code)) return;
@@ -214,12 +225,14 @@
 
   function globeMastery(selected) {
     hoverOn = true;
+    const n = learnedCodes().length;
+    globe.title = selected ? "" : n ? `as charted by you · ${n} of ${LIST.length} countries` : "waiting to be charted";
     globe.styleFor = (code) => {
       if (!code) return null;
       if (code === selected) return { fill: V.hl, stroke: V.hlStroke };
       const f = masteryFill(code); return f ? { fill: f } : null;
     };
-    globe.markers = smallMarkers((k) => masteryFill(k) || V.muted);
+    globe.markers = smallMarkers((k) => masteryFill(k) || V.land);
     globe.labels = [];
     if (selected) {
       globe.markers = globe.markers.filter((m) => m.code !== selected);
@@ -231,6 +244,7 @@
   }
   function globeFocus(code, opts = {}) {
     const c = BY[code], nei = NEI[code];
+    globe.title = "";
     hoverOn = opts.hover !== false;
     globe.styleFor = (k) => (k === code ? { fill: V.hl, stroke: V.hlStroke } : opts.wrong && k === opts.wrong ? { fill: V.bad } : opts.neighbors !== false && nei.has(k) ? { fill: V.neighbor } : null);
     globe.markers = isSmall(code) ? [{ ll: c.ll, code, pulse: true }] : [];
@@ -245,24 +259,13 @@
     globe.flyTo(c.ll, zoomFor(code) * (opts.zoomMul || 1));
   }
   function globePlain() {
-    hoverOn = false;
+    hoverOn = false; globe.title = "";
     globe.styleFor = () => null; globe.markers = []; globe.labels = []; globe.redraw();
   }
-  function globeOverview(spin) {
-    const v = VIEW;
-    if (globe.zoom > 1.05) {
-      globe.flyTo([20, globe.center()[0]], 1, 1000);
-      setTimeout(() => { if (VIEW === v) globe.autoSpin = spin; }, 1050);
-    } else globe.autoSpin = spin;
-  }
+  function globeOverview() { globe.overview(1000); }
   function regionView(code) {
-    const c = BY[code];
-    const peers = LIST.filter((x) => x.sub === c.sub);
-    const pts = peers.map((x) => [x.ll[1], x.ll[0]]);
-    const center = d3.geoCentroid({ type: "MultiPoint", coordinates: pts });
-    let maxD = 0; pts.forEach((p) => (maxD = Math.max(maxD, d3.geoDistance(center, p))));
-    const z = Math.max(1, Math.min(4, 0.75 / Math.sin(Math.min(1.4, maxD + 0.2))));
-    return { ll: [center[1] + (Math.random() - 0.5) * 4, center[0] + (Math.random() - 0.5) * 6], z };
+    const v = subView(BY[code].sub);
+    return { ll: [v.ll[0] + (Math.random() - 0.5) * 4, v.ll[1] + (Math.random() - 0.5) * 6], z: v.z };
   }
 
   // hover tooltip
@@ -281,11 +284,11 @@
       if (inp) { inp.value = BY[hit.code].name; inp.dispatchEvent(new Event("input")); inp.focus(); }
       return;
     }
-    if (["home", "explore", "settings", "stats", "flags", "capitals"].includes(VIEW)) { EXP.selected = hit.code; route("explore"); }
+    if (["home", "intro", "expeditions", "explore", "settings", "stats", "flags", "capitals", "blitzpick"].includes(VIEW)) { EXP.selected = hit.code; route("explore"); }
   };
-  $("#zoom-in").onclick = () => globe.setZoom(globe.zoom * 1.5);
-  $("#zoom-out").onclick = () => globe.setZoom(globe.zoom / 1.5);
-  $("#zoom-reset").onclick = () => globe.flyTo([20, globe.center()[0]], 1, 900);
+  $("#zoom-in").onclick = () => globe.zoomAt([globe.w / 2, globe.h / 2], 1.6);
+  $("#zoom-out").onclick = () => globe.zoomAt([globe.w / 2, globe.h / 2], 1 / 1.6);
+  $("#zoom-reset").onclick = () => globe.overview(800);
 
   // ---------------------------------------------------------------- questions
   const CORE = ["capital", "locate", "currency", "language"];
@@ -548,18 +551,16 @@
       body += `<input class="answer-input" id="answer" autocomplete="off" spellcheck="false" placeholder="Type your answer and press Enter">
         <div class="row"><button class="btn primary" data-act="submit">Check</button><button class="btn ghost" data-act="dontknow">I don't know</button></div>`;
     } else if (q.click) {
-      body += `<p class="muted">${q.type === "capitalFind" ? "Click where you think the city is. The country is highlighted. Zoom in for a closer look." : "Click the country on the globe. Drag to rotate and scroll to zoom if you need to."}</p>
+      body += `<p class="muted">${q.type === "capitalFind" ? "Click where you think the city is. The country is highlighted. Zoom in for a closer look." : "Click the country on the map. Drag to move and scroll or pinch to zoom if you need to."}</p>
         <div class="row"><button class="btn ghost" data-act="dontknow">Show me</button></div>`;
     }
     panel.innerHTML = `<div class="stack fade-in">
       <div class="q-top"><span>${esc(SES.title)}${it.retry ? " · second try" : ""} · ${Math.min(SES.i + 1, total)} of ${total}</span><button class="linkish" data-act="endSession">End session</button></div>
       <div class="progress-line"><span style="width:${(SES.i / total) * 100}%"></span></div>
-      <div id="guide-slot"></div>
       <div class="q-prompt">${q.prompt}</div>
       ${body}
       <div id="feedback"></div>
     </div>`;
-    guide(QUIZ_LINES[SES.i % QUIZ_LINES.length], SES.i % 3 === 2 ? "think" : "idle", true);
     // globe for the question
     setHint("");
     if (q.globe === "focus") globeFocus(q.code, { labels: false, hover: false });
@@ -590,12 +591,9 @@
       ${info && info.clicked ? `<div class="muted">You clicked ${esc(info.clicked)}.</div>` : ""}
       ${info && info.km != null ? `<div class="muted">You were ${info.km < 20 ? "right on it" : `about ${fmtKm(info.km)} away`}.</div>` : ""}
       ${miniCard(c)}
-      ${hook ? `<div class="hook">💡 ${esc(hook)}</div>` : ""}
+      ${hook ? `<div class="hook">${esc(hook)}</div>` : ""}
     </div>
     <div class="row" style="margin-top:14px"><button class="btn primary" data-act="next">${nextLabel}<span class="k">Enter</span></button></div>`;
-    let run = 0; for (let j = SES.results.length - 1; j >= 0 && SES.results[j].correct; j--) run++;
-    if (correct) guideSay(run >= 3 && run % 3 === 0 ? `${run} in a row! You're on fire.` : pick(["Splendid!", "Bang on!", "Top-notch navigating!", "Right as rain!", "Spot on, explorer!"]), run >= 3 ? "excited" : "happy");
-    else guideSay(`${pick(["Ah, not quite.", "Close, but no.", "Whoops!"])} It's ${correctText}.${SES.mode === "review" && !it.retry ? " We'll try it again shortly." : ""}`, "sad");
     panel.querySelectorAll(".choice").forEach((b) => (b.disabled = true));
     panel.querySelectorAll(".flag-choices").forEach((b) => b.classList.add("revealed"));
     panel.querySelectorAll('[data-act="dontknow"]').forEach((b) => b.closest(".row").remove());
@@ -653,8 +651,11 @@
     let extra = "";
     if (SES.mode === "check") extra = `<p class="muted">These countries are now in your review deck. The first review is tomorrow, and the gaps grow as you keep getting them right.</p>`;
     if (SES.mode === "review") extra = `<p class="muted">Correct answers push a country further into the future (up to four months). Misses bring it back tomorrow.</p>`;
+    const stamped = SES.mode === "check" ? [...new Set(SES.queue.map((x) => BY[x.code].sub))].filter((sub) => expDone(sub)) : [];
     panel.innerHTML = `<div class="stack fade-in">
-      <div id="guide-slot"></div>
+      ${stamped.length ? `<div class="card stack" style="text-align:center"><div class="eyebrow">Expedition complete</div>
+        <div class="stamps" style="justify-content:center">${stamped.map((sub, i) => stampHTML(sub, true, i)).join("")}</div>
+        <p class="muted" style="margin:0">Every country in ${esc(stamped.join(" and "))} is on your map. The stamp is in your journal.</p></div>` : ""}
       <div class="eyebrow">${esc(SES.title)} complete</div>
       <div class="row" style="align-items:flex-end;gap:16px"><div class="score-big">${right}/${total}</div><div class="muted" style="padding-bottom:6px">${pct}% correct</div></div>
       <p>${msg}</p>${extra}
@@ -663,12 +664,13 @@
         <button class="btn primary" data-act="${SES.tricky ? "drillTricky" : "drill"}" data-kind="${SES.mode}">Another round</button>
         <button class="btn" data-act="go" data-v="${SES.mode}">Back to ${SES.mode === "flags" ? "Flags" : "Capitals"}</button>
       </div>` : `<div class="row">
-        <button class="btn primary" data-act="home">Back to today</button>
+        <button class="btn primary" data-act="home">Back to the atlas</button>
         ${remainingNew() > 0 && SES.mode !== "check" ? `<button class="btn" data-act="lesson">Learn today's new countries</button>` : ""}
         ${learnedCodes().length ? `<button class="btn ghost" data-act="practice">Practice more</button>` : ""}
       </div>`}</div>`;
-    guide(pct === 100 ? "Flawless! I couldn't have done better myself." : pct >= 80 ? "Splendid work, explorer!" : pct >= 50 ? "Good going. We'll revisit the tricky ones." : "A tough round, but that's how maps get drawn. Onward!", pct >= 80 ? "happy" : pct >= 50 ? "idle" : "sad");
-    globeMastery(null); globeOverview(true); setHint("");
+    if (stamped.length) Guide.show({ text: `Expedition complete! That's ${stamped.join(" and ")} charted. I've stamped it in your journal.`, mood: "excited" });
+    else if (SES.mode === "check") Guide.show({ text: pct === 100 ? "Flawless! Those countries are on your map for good now." : pct >= 70 ? "Splendid. They're inked onto your map. I'll bring them back for review tomorrow." : "A tough round, but that's how maps get drawn. They'll come round again tomorrow.", mood: pct >= 70 ? "happy" : "concern" });
+    globeMastery(null); globeOverview(); setHint("");
   }
 
   // ---------------------------------------------------------------- views
@@ -676,18 +678,33 @@
   let LES = null;
   const EXP = { selected: null, filter: "All", q: "" };
 
+  // Which header tab a screen belongs to.
+  function navFor(v) {
+    if (["flags", "capitals", "blitzpick", "blitz"].includes(v)) return "drills";
+    if ((v === "quiz" || v === "summary") && SES) return isDrill(SES.mode) || SES.mode === "practice" ? "drills" : SES.mode === "check" ? "expeditions" : "home";
+    if (v === "lesson") return "expeditions";
+    if (v === "explore") return "home";
+    return v;
+  }
+  let DRILL_LAST = "flags";
   function route(v) {
+    if (v === "drills") v = DRILL_LAST;
     if (VIEW === "blitz" && v !== "blitz") stopBlitz();
+    if (VIEW === "intro" && v !== "intro") LOCAL.set("seenIntro", "1");
     VIEW = v;
-    document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b.dataset.nav === v));
+    if (["flags", "capitals", "blitzpick"].includes(v)) DRILL_LAST = v;
+    const nav = navFor(v);
+    document.querySelectorAll("[data-nav]").forEach((b) => b.classList.toggle("active", b.dataset.nav === nav));
     tip.hidden = true;
+    Guide.hide(); globe.route = null;
     render(); panel.scrollTop = 0; window.scrollTo({ top: 0 });
   }
   function render() {
-    ({ home: renderHome, lesson: renderLesson, quiz: renderQuiz, summary: renderSummary, explore: renderExplore, settings: renderSettings,
-      flags: () => renderDrill("flags"), capitals: () => renderDrill("capitals"), stats: renderStats, blitz: renderBlitz, mystery: renderMystery })[VIEW]();
+    ({ intro: renderIntro, home: renderHome, expeditions: renderExpeditions, lesson: renderLesson, quiz: renderQuiz, summary: renderSummary,
+      explore: renderExplore, settings: renderSettings, flags: () => renderDrill("flags"), capitals: () => renderDrill("capitals"),
+      blitzpick: renderBlitzPick, stats: renderStats, blitz: renderBlitz, mystery: renderMystery })[VIEW]();
     const s = streakNow();
-    $("#streak").innerHTML = `🔥 <b>${s}</b> <span class="lbl">day streak</span>`;
+    $("#streak").innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1c1 3 4 4.5 4 8.5A4 4 0 014 9.5C4 7 5.5 6 6 4c1 1 1.5 2 1.5 3C8.5 5.5 8.5 3 8 1z"/></svg><b>${s}</b> <span class="lbl">day streak</span>`;
   }
 
   function chip(code, clickable) {
@@ -697,65 +714,150 @@
       ? `<button class="chip${L ? "" : " dim"}" data-act="open" data-code="${code}"><img src="${flagSrc(code)}" alt="">${esc(c.name)}${dot}</button>`
       : `<span class="chip"><img src="${flagSrc(code)}" alt="">${esc(c.name)}</span>`;
   }
-  function legend() {
-    return `<div class="legend">${LEVELS.map((l, i) => `<span><i style="background:${V.m[i]}"></i>${l}</span>`).join("")}</div>`;
+  function legend(region) {
+    return `<div class="legend"><span><i style="background:${V.land}"></i>Not yet charted</span>${LEVELS.map((l, i) => `<span><i style="background:${wash(region || "Europe", i)}"></i>${l}</span>`).join("")}</div>`;
+  }
+  // Expeditions are the world's sub-regions: Western Europe, the Caribbean, and so on.
+  const SUBS = [];
+  LIST.forEach((c) => { if (!SUBS.some((s) => s.sub === c.sub)) SUBS.push({ sub: c.sub, region: c.region }); });
+  const subCodes = (sub) => LIST.filter((c) => c.sub === sub).map((c) => c.code);
+  const expDone = (sub) => subCodes(sub).every((k) => S.learned[k]);
+  function stampHTML(sub, big, i) {
+    const r = [-6, 4, -3, 7, -8, 2][(sub.length + (i || 0)) % 6];
+    const last = subCodes(sub).map((k) => S.learned[k] && S.learned[k].on).filter(Boolean).sort().pop();
+    return `<span class="stamp${big ? " big" : ""}" style="--r:${r}deg">${esc(sub)}<small>Charted${last ? " · " + esc(new Date(last + "T12:00").toLocaleDateString(undefined, { month: "short", year: "numeric" })) : ""}</small></span>`;
   }
   function greeting() { const h = new Date().getHours(); return h < 5 ? "Burning the midnight oil" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening"; }
 
   function renderHome() {
     const learned = learnedCodes(), due = dueCodes(), rem = remainingNew(), next = nextNew(rem || S.settings.goal);
     const mastered = learned.filter((c) => level(S.learned[c].box) === 3).length;
-    const d = dayRec(), acc = d.answered ? Math.round((d.correct / d.answered) * 100) + "%" : "—";
-    const subs = [...new Set(next.map((c) => BY[c].sub))];
+    const d = dayRec();
     const dateTxt = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+    const nextSub = next.length ? BY[next[0]].sub : "";
+    const nextChips = (codes) => `<div class="next-up">${codes.map((k) => `<span><img src="${flagSrc(k)}" alt="">${esc(BY[k].name)}</span>`).join("")}</div>`;
 
-    const reviewCard = due.length
-      ? `<div class="card hero stack"><div class="eyebrow">Step 1 · Review</div><h2>${due.length} ${due.length === 1 ? "country is" : "countries are"} due</h2>
-         <p class="muted" style="margin:0">Recall beats re-reading. Clear these first so yesterday's countries stick.</p>
-         <div class="row"><button class="btn primary" data-act="review">Start review</button></div></div>`
-      : learned.length ? `<div class="card stack"><div class="eyebrow">Review</div><h2>All caught up ✓</h2>
-         <p class="muted" style="margin:0">No reviews due right now. Want a quick practice round anyway?</p>
-         <div class="row"><button class="btn" data-act="practice">Practice 10 questions</button></div></div>` : "";
-
-    let lessonCard;
-    if (!next.length) lessonCard = `<div class="card hero stack"><div class="eyebrow">Lessons</div><h2>You've learned every country on Earth 🌍</h2><p class="muted" style="margin:0">Keep reviewing to move them all to Mastered.</p></div>`;
-    else if (rem > 0) lessonCard = `<div class="card ${due.length ? "" : "hero"} stack"><div class="eyebrow">${due.length ? "Step 2 · " : ""}Today's lesson</div>
-         <h2>${rem} new ${rem === 1 ? "country" : "countries"}${subs.length ? ` from ${esc(subs.join(" & "))}` : ""}</h2>
-         <p class="muted" style="margin:0">Meet each country on the globe: its capital, languages, currency, neighbours and a few facts. A quick check follows.</p>
-         <div class="row"><button class="btn ${due.length ? "" : "primary"}" data-act="lesson">Start lesson</button></div></div>`;
-    else lessonCard = `<div class="card stack"><div class="eyebrow">Today's lesson</div><h2>Done for today ✓</h2>
-         <p class="muted" style="margin:0">You learned ${d.learned.length} new ${d.learned.length === 1 ? "country" : "countries"} today. Spacing them out helps them stick, but you can keep going.</p>
-         <div class="chips">${d.learned.map((k) => chip(k, true)).join("")}</div>
-         <div class="row"><button class="btn ghost" data-act="lesson">Learn ${S.settings.goal} more</button></div></div>`;
+    // One clear next step: reviews first, then the next expedition.
+    let step;
+    if (due.length) step = `<div class="card hero stack"><div class="eyebrow">Next step</div>
+        <h2>Review ${due.length} ${due.length === 1 ? "country" : "countries"}</h2>
+        <p>Recall beats re-reading. A few minutes now keeps them on your map.</p>
+        <div class="row"><button class="btn primary" data-act="review">Start review</button></div>
+        ${rem > 0 && next.length ? `<p class="then-line">Then: ${rem} new ${rem === 1 ? "country" : "countries"} on the ${esc(nextSub)} expedition.</p>` : ""}</div>`;
+    else if (!next.length) step = `<div class="card hero stack"><div class="eyebrow">The whole world</div><h2>Every country is charted</h2>
+        <p>Keep up your reviews to get every one of them to Mastered.</p>
+        <div class="row"><button class="btn primary" data-act="practice">Practice 10 questions</button></div></div>`;
+    else if (rem > 0) step = `<div class="card hero stack"><div class="eyebrow">Next step${learned.length ? "" : " · your first expedition"}</div>
+        <h2>${learned.length ? "Continue" : "Start"} the ${esc(nextSub)} expedition</h2>
+        <p>${rem} new ${rem === 1 ? "country" : "countries"}: where ${rem === 1 ? "it is" : "they are"}, capitals, languages, money and neighbours. A quick check follows.</p>
+        ${nextChips(next)}
+        <div class="row"><button class="btn primary" data-act="lesson">Start lesson</button><button class="btn" data-act="go" data-v="expeditions">Choose another</button></div></div>`;
+    else step = `<div class="card stack"><div class="eyebrow">Today</div><h2>Done for today</h2>
+        <p class="muted">You charted ${d.learned.length} new ${d.learned.length === 1 ? "country" : "countries"} today. Spacing them out helps them stick, but you can keep going.</p>
+        <div class="chips">${d.learned.map((k) => chip(k, true)).join("")}</div>
+        <div class="row"><button class="btn" data-act="lesson">Chart ${S.settings.goal} more</button>${learned.length ? `<button class="btn ghost" data-act="practice">Practice 10 questions</button>` : ""}</div></div>`;
 
     const regionRows = REGIONS.map((r) => {
       const all = LIST.filter((c) => c.region === r), counts = [0, 0, 0, 0];
       all.forEach((c) => { const L = S.learned[c.code]; if (L) counts[level(L.box)]++; });
       const n = counts.reduce((a, b) => a + b, 0);
-      return `<div class="region-row"><span>${r}</span><div class="bar">${counts.map((k, i) => `<span style="width:${(k / all.length) * 100}%;background:${V.m[i]}"></span>`).join("")}</div><span class="num">${n}/${all.length}</span></div>`;
+      return `<div class="region-row"><span>${r}</span><div class="bar">${counts.map((k, i) => `<span style="width:${(k / all.length) * 100}%;background:${wash(r, i)}"></span>`).join("")}</div><span class="num">${n}/${all.length}</span></div>`;
     }).join("");
-    const recent = learned.slice().sort((a, b) => S.learned[b].on.localeCompare(S.learned[a].on)).slice(0, 12);
+    const byRegion = REGIONS.map((r) => `<span style="width:${(LIST.filter((c) => c.region === r && S.learned[c.code]).length / LIST.length) * 100}%;background:${wash(r, 2)}"></span>`).join("");
+    const recent = learned.slice().sort((a, b) => (S.learned[b].t || 0) - (S.learned[a].t || 0)).slice(0, 12);
 
     panel.innerHTML = `<div class="stack fade-in">
-      <div><div class="eyebrow">${esc(dateTxt)}</div><h1>${greeting()}</h1>
-        <p class="muted" style="margin:6px 0 0">${learned.length ? `You know ${learned.length} of ${LIST.length} countries.` : `Let's start your tour of all ${LIST.length} countries, ${S.settings.goal} a day.`}</p></div>
+      <div><div class="eyebrow">${esc(dateTxt)}</div><h1>Your atlas</h1></div>
+      <div><div class="charted"><b>${learned.length}</b><span class="muted">of ${LIST.length} countries charted${mastered ? ` · ${mastered} mastered` : ""}</span></div>
+        <div class="atlas-bar" style="margin-top:10px">${byRegion}</div></div>
       ${safetyCard()}
-      ${reviewCard}${lessonCard}
+      ${step}
       ${mysteryCard()}
-      <div class="stat-grid">
-        <div class="stat"><div class="n">${learned.length}</div><div class="l">learned</div></div>
-        <div class="stat"><div class="n">${mastered}</div><div class="l">mastered</div></div>
-        <div class="stat"><div class="n">${acc}</div><div class="l">accuracy today</div></div>
-      </div>
-      <div class="card stack"><h3>Progress by continent</h3><div>${regionRows}</div>${legend()}</div>
-      <div class="card stack"><div class="eyebrow">Challenge</div><h2>Region blitz</h2>
-        <p class="muted" style="margin:0">How many countries can you name before the clock runs out? Pick a continent.</p>
-        <div class="blitz-picks">${REGIONS.map((r) => { const b = S.blitz[r]; const n = LIST.filter((c) => c.region === r).length;
-          return `<button class="btn" data-act="blitz" data-r="${r}">${r}<span class="k">${b ? `best ${b.best}/${n}` : `${n} countries`}</span></button>`; }).join("")}</div></div>
-      ${recent.length ? `<div class="card stack"><h3>Recently learned</h3><div class="chips">${recent.map((k) => chip(k, true)).join("")}</div></div>` : ""}
+      <div class="card stack"><h3>By continent</h3><div>${regionRows}</div>${legend()}
+        <p class="muted" style="margin:0;font-size:13px">Each continent has its own ink. The better you know a country, the deeper its colour on the map.</p></div>
+      ${recent.length ? `<div class="card stack"><h3>Recently charted</h3><div class="chips">${recent.map((k) => chip(k, true)).join("")}</div></div>` : ""}
+      <div class="row"><button class="btn" data-act="browse">Browse all ${LIST.length} countries</button>${LOCAL.get("seenIntro") ? "" : `<button class="btn ghost" data-act="go" data-v="intro">New here? Read the introduction</button>`}</div>
     </div>`;
-    globeMastery(null); globeOverview(true);
-    setHint(learned.length ? "Coloured countries are ones you've learned · click any country" : "Drag to spin · scroll to zoom · click any country");
+    globeMastery(null); globeOverview();
+    Guide.show({ mood: "idle" });
+    setHint(learned.length ? "Coloured countries are the ones you've charted · click any country" : "Drag to move · scroll or pinch to zoom · click any country");
+  }
+
+  // ---------------------------------------------------------------- introduction (mirrors Tapdah's)
+  function renderIntro() {
+    const started = learnedCodes().length > 0;
+    panel.innerHTML = `<div class="stack fade-in">
+      <section class="intro-hero"><div class="eyebrow">Welcome to the map room</div>
+        <h1>Learn every country on Earth, a few at a time</h1>
+        <p>Globenaut teaches you all ${LIST.length} countries on an old-fashioned world map: where each one is, its capital, flag, languages, money and neighbours. Your map starts blank and fills in as you learn.</p>
+        <div class="row"><button class="btn primary" data-act="lesson">${started ? "Continue your expedition" : "Start your first expedition"}</button><button class="btn" data-act="mystery">Play today's mystery</button></div>
+      </section>
+      <section class="intro-sec"><h2>Your atlas fills in as you learn</h2>
+        <p>Every country starts as blank paper. When you learn one, it's inked onto your map. Each continent has its own colour, and the better you know a country, the deeper its colour gets.</p>
+        <div class="swatches"><div><i style="background:${V.land}"></i>Not yet charted</div>${LEVELS.map((l, i) => `<div><i style="background:${wash("Asia", i)}"></i>${l}</div>`).join("")}</div>
+        <div class="legend" style="margin-top:12px">${REGIONS.map((r) => `<span><i style="background:${wash(r, 3)}"></i>${r === "Americas" ? "The Americas" : r}</span>`).join("")}</div>
+      </section>
+      <section class="intro-sec"><h2>How the learning works</h2>
+        <ol class="num-steps">
+          <li><b>Go on an expedition.</b> Each one covers a corner of the world, like Western Europe or the Caribbean. A lesson shows you ${S.settings.goal} of its countries on the map, one at a time.</li>
+          <li><b>Take the quick check.</b> A few questions straight after the lesson help them stick.</li>
+          <li><b>Review on a growing schedule.</b> Each country comes back after 1 day, then 2, 4, 7, 14, 30, 60 and 120. Get it right and the gap grows. Miss it and it comes back tomorrow.</li>
+          <li><b>Drill whatever you like.</b> Flags, capitals and a timed region blitz, any time. Drills don't change your schedule.</li>
+        </ol>
+      </section>
+      <section class="intro-sec"><h2>Meet Professor Barnaby</h2>
+        <p>Forty years of expeditions, one pith helmet and a very long pointer. Barnaby points out each new country in your lessons and hosts the daily Mystery Country. He keeps quiet while you answer questions, and you can turn him off in Settings if you'd rather work alone.</p>
+      </section>
+      <section class="intro-sec"><h2>The daily Mystery Country</h2>
+        <p>Every day Barnaby seals one country in an envelope, the same one for everyone. Five clues run from obscure to obvious, and each extra clue or wrong guess costs points. Share your score when you're done.</p>
+      </section>
+      <section class="intro-sec"><h2>Keyboard</h2>
+        <table class="kb"><tbody>
+          <tr><td><kbd>1</kbd>–<kbd>4</kbd></td><td>Pick an answer</td></tr>
+          <tr><td><kbd>Enter</kbd></td><td>Check a typed answer, or go on to the next question</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous and next country in a lesson</td></tr>
+        </tbody></table>
+      </section>
+      <a class="neighbour" href="https://abhinayv10.github.io/tapdah/" target="_blank" rel="noopener">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2b1d15"/><circle cx="9" cy="16" r="3.5" fill="#d4a537"/><rect x="15" y="12.5" width="12" height="7" rx="3.5" fill="#f7e9a6"/></svg>
+        <div><b>Next door: Tapdah, the telegraph office</b><span>Learn Morse code with a telegraph key, and chat with Amos, an old railroad telegrapher.</span></div></a>
+    </div>`;
+    globeMastery(null); globeOverview();
+    Guide.show({ text: "Welcome to the map room! I'm Professor Barnaby. Have a read, then we'll set off.", mood: "happy" });
+    setHint("Drag to move · scroll or pinch to zoom · click any country");
+  }
+
+  // ---------------------------------------------------------------- expeditions
+  function subView(sub) {
+    const pts = LIST.filter((x) => x.sub === sub).map((x) => [x.ll[1], x.ll[0]]);
+    const center = d3.geoCentroid({ type: "MultiPoint", coordinates: pts });
+    let maxD = 0; pts.forEach((p) => (maxD = Math.max(maxD, d3.geoDistance(center, p))));
+    return { ll: [center[1], center[0]], z: Math.max(1, Math.min(4, 0.75 / Math.sin(Math.min(1.4, maxD + 0.2)))) };
+  }
+  function renderExpeditions() {
+    const next = nextNew(1)[0], curSub = next ? BY[next].sub : null, rem = remainingNew();
+    const charted = SUBS.filter((s) => expDone(s.sub)).length;
+    const groups = REGIONS.map((r) => `<div class="exp-group"><h3><i style="background:${wash(r, 3)}"></i>${r === "Americas" ? "The Americas" : r}</h3>
+      ${SUBS.filter((s) => s.region === r).map((s) => {
+        const codes = subCodes(s.sub), lv = [0, 0, 0, 0];
+        codes.forEach((k) => { const L = S.learned[k]; if (L) lv[level(L.box)]++; });
+        const n = lv.reduce((a, b) => a + b, 0), done = n === codes.length, cur = s.sub === curSub && !done;
+        return `<div class="exp-row ${done ? "done" : ""}" data-sub="${esc(s.sub)}">
+          <div class="nm">${esc(s.sub)}<small>${codes.length} ${codes.length === 1 ? "country" : "countries"}${cur ? " · next on your route" : ""}</small></div>
+          <div class="bar">${lv.map((k, i) => `<span style="width:${(k / codes.length) * 100}%;background:${wash(r, i)}"></span>`).join("")}</div>
+          <span class="num">${n}/${codes.length}</span>
+          ${done ? `<button class="btn" data-act="viewSub" data-sub="${esc(s.sub)}">Charted</button>` : `<button class="btn ${cur ? "primary" : ""}" data-act="lessonSub" data-sub="${esc(s.sub)}">${n ? "Continue" : "Begin"}</button>`}
+        </div>`; }).join("")}</div>`).join("");
+    panel.innerHTML = `<div class="stack fade-in">
+      <div><h1>Expeditions</h1><p class="muted" style="margin:6px 0 0">Each expedition charts one corner of the world, ${S.settings.goal} countries at a time. Finish one and Barnaby stamps it in your journal. ${charted ? `You've completed ${charted} of ${SUBS.length}.` : ""}</p></div>
+      ${curSub ? `<div class="card hero stack"><div class="eyebrow">Next on your route</div><h2>${esc(curSub)}</h2>
+        <p>${rem > 0 ? `${rem} new ${rem === 1 ? "country" : "countries"} today, then a quick check.` : "You've reached today's goal. Spacing lessons out helps, but you can keep going."}</p>
+        <div class="row"><button class="btn primary" data-act="lesson">${rem > 0 ? "Start lesson" : `Chart ${S.settings.goal} more`}</button></div></div>` : ""}
+      <div>${groups}</div>
+    </div>`;
+    panel.querySelectorAll(".exp-row").forEach((row) => row.addEventListener("mouseenter", () => { const v = subView(row.dataset.sub); globe.flyTo(v.ll, v.z, 900); }));
+    globeMastery(null); globeOverview();
+    setHint("Point at an expedition to see where it goes");
   }
 
   // Progress lives in this browser. Nudge people with something to lose to install the app (Safari deletes
@@ -789,16 +891,33 @@
     const txt = g && g.done
       ? (g.solved ? `Solved with ${g.hints}/5 hints and ${g.guesses.length} ${g.guesses.length === 1 ? "guess" : "guesses"}: <b>${g.score}</b> points.` : `Not solved today: it was ${esc(BY[g.code].name)}.`) + ` A new one arrives in ${untilTomorrow()}.`
       : started ? "You've started today's mystery. Finish it before midnight!"
-      : "Five hints, from obscure to obvious. The fewer hints and guesses you need, the more points you score.";
-    return `<div class="card mystery-card stack"><div class="row"><div class="eyebrow">Daily game · #${mysteryNo()}</div><span class="spacer"></span><span class="mystery-q" aria-hidden="true">?</span></div>
+      : "Professor Barnaby has a country sealed in an envelope. Five clues, from obscure to obvious: the fewer you need, the more points you score.";
+    return `<div class="card mystery-card stack"><div class="row"><div class="eyebrow">Daily game · #${mysteryNo()}</div></div><span class="mystery-seal" aria-hidden="true">?</span>
       <h2>Mystery country</h2><p class="muted" style="margin:0">${txt}</p>
       <div class="row"><button class="btn ${g && g.done ? "" : "primary"}" data-act="mystery">${g && g.done ? "See result" : started ? "Continue" : "Play today's mystery"}</button>
       ${g && g.done ? `<button class="btn ghost" data-act="myPractice">Practice round</button>` : ""}</div></div>`;
   }
 
   // ---------------------------------------------------------------- Professor Barnaby (js/guide.js)
-  const guide = (text, mood, small) => { if (window.Guide) window.Guide.render($("#guide-slot"), text, mood, { small }); };
-  const guideSay = (text, mood) => { if (window.Guide) window.Guide.say(text, mood); };
+  // He speaks when he has something to teach or a game to host, and is quiet otherwise.
+  // Click him on the atlas and he'll tell you a tale (and, eventually, a secret).
+  const TALES = [
+    ["Mercator! Don't get me started. His map makes Greenland look as big as Africa. Africa is fourteen times larger.", "concern"],
+    ["The Pacific is so vast you could fit every continent into it and still have room for my hat.", "happy"],
+    ["Russia spans eleven time zones. I tried to keep my watch right on the Trans-Siberian railway. I gave up by Omsk.", "think"],
+    ["Lake Baikal holds about a fifth of the world's unfrozen fresh water. I swam in it once. Once.", "surprise"],
+    ["Canada has more coastline than any other country. I walked a bit of it. A very small bit.", "happy"],
+    ["The secret of a good map is knowing what to leave off.", "think"],
+    ["My old friend Amos keeps the telegraph office next door. Every morning he wires me the weather. It always says WX FINE. I don't think he looks outside.", "happy"],
+    ["Careful, the pointer telescopes. I've poked more than one cartographer with it.", "excited"],
+    ["Alright, you've found me out. I can't read Morse. When Amos sends a telegram I just nod and say 'quite right'. Don't tell him.", "surprise"],
+  ];
+  Guide.onPoke = () => {
+    if (!["home", "intro"].includes(VIEW)) return;
+    const n = Number(LOCAL.get("tale") || 0);
+    LOCAL.set("tale", String((n + 1) % TALES.length));
+    Guide.show({ text: TALES[n % TALES.length][0], mood: TALES[n % TALES.length][1] });
+  };
   function lessonLine(c, i, n) {
     const nei = [...NEI[c.code]].map((k) => BY[k]);
     const extras = [];
@@ -812,12 +931,11 @@
     if (i === n - 1) return `Last stop today: ${c.name}. ${extra} Then a quick check, so look closely!`;
     return `${["Onward to", "Next stop:", "Now for", "Off we go to"][i % 4]} ${c.name}. ${extra}`;
   }
-  const QUIZ_LINES = ["Let's see what stuck.", "Have a think.", "Take your time, explorer.", "Steady now.", "You know this one.", "Ooh, a good one."];
-
-  function startLesson() {
+  // A lesson takes the next few uncharted countries: from the chosen expedition, or the next one in order.
+  function startLesson(sub) {
     const k = remainingNew() || S.settings.goal;
-    const codes = nextNew(k);
-    if (!codes.length) return toast("You've learned every country!");
+    const codes = sub ? S.curriculum.filter((c) => !S.learned[c] && BY[c].sub === sub).slice(0, k) : nextNew(k);
+    if (!codes.length) return toast(sub ? `${sub} is already charted` : "You've learned every country!");
     LES = { codes, i: 0 }; route("lesson");
   }
 
@@ -833,10 +951,10 @@
       <div class="country-head">
         <img class="flag-lg" src="${flagSrc(c.code)}" alt="Flag of ${esc(c.name)}">
         <div><div class="eyebrow">${esc(c.sub)} · ${esc(c.region)}</div><h1 class="country-name">${esc(c.name)}</h1>${!inLesson ? status : ""}</div>
-        ${canSpeak ? `<button class="speak" data-act="speak" data-code="${c.code}" title="Hear how to say it" aria-label="Pronounce ${esc(c.name)} and ${esc(c.capital)}">🔊</button>` : ""}
+        ${canSpeak ? `<button class="speak" data-act="speak" data-code="${c.code}" title="Hear how to say it" aria-label="Pronounce ${esc(c.name)} and ${esc(c.capital)}">${SPEAKER}</button>` : ""}
       </div>
       <div class="facts-grid">
-        <div class="fact-tile"><div class="l">Capital</div><div class="v">${esc(c.capital)}</div>${c.capNote ? `<div class="note">${esc(c.capNote)}</div>` : ""}${hook ? `<div class="hook">💡 ${esc(hook)}</div>` : ""}</div>
+        <div class="fact-tile"><div class="l">Capital</div><div class="v">${esc(c.capital)}</div>${c.capNote ? `<div class="note">${esc(c.capNote)}</div>` : ""}${hook ? `<div class="hook">${esc(hook)}</div>` : ""}</div>
         <div class="fact-tile"><div class="l">Currency</div><div class="v">${esc(c.currency)}<span class="code">${esc(c.curCode)}</span></div>${c.curNote ? `<div class="note">${esc(c.curNote)}</div>` : ""}</div>
         <div class="fact-tile wide"><div class="l">${c.langs.length > 1 ? "Languages" : "Language"}</div><div class="v">${esc(c.langs.join(", "))}</div></div>
         <div class="fact-tile wide"><div class="l">Land borders</div>${borders}</div>
@@ -849,18 +967,18 @@
     const code = LES.codes[LES.i], c = BY[code], n = LES.codes.length, last = LES.i === n - 1;
     learn(code);
     panel.innerHTML = `<div class="stack fade-in">
-      <div class="q-top"><span>New country ${LES.i + 1} of ${n}</span><button class="linkish" data-act="home">Exit lesson</button></div>
+      <div class="q-top"><span>${esc(c.sub)} expedition · stop ${LES.i + 1} of ${n}</span><button class="linkish" data-act="home">Exit lesson</button></div>
       <div class="steps">${LES.codes.map((_, i) => `<span class="${i < LES.i ? "done" : i === LES.i ? "now" : ""}"></span>`).join("")}</div>
-      <div id="guide-slot"></div>
       ${countryCard(c, true)}
       <div class="row">
         <button class="btn ghost" data-act="lessonBack" ${LES.i === 0 ? "disabled" : ""}>Back</button>
         <span class="spacer"></span>
         <button class="btn primary" data-act="lessonNext">${last ? "Start quick check" : "Next country"}<span class="k">→</span></button>
       </div></div>`;
-    guide(lessonLine(c, LES.i, n), LES.i === 0 ? "excited" : "idle");
     globeFocus(code, { labels: true, capital: true });
-    setHint("Highlighted with its neighbours · ■ marks the capital · drag to look around");
+    globe.route = LES.codes.slice(0, LES.i + 1).map((k) => BY[k].ll);
+    Guide.show({ text: lessonLine(c, LES.i, n), mood: LES.i === 0 ? "excited" : "idle", aim: c.ll });
+    setHint("Highlighted with its neighbours · ◆ marks the capital · drag to look around");
   }
 
   function renderExplore() {
@@ -874,12 +992,13 @@
       </div>`;
       globeMastery(sel.code);
       globe.flyTo(sel.ll, zoomFor(sel.code));
-      setHint("Drag to spin · click another country");
+      setHint("Drag to look around · click another country");
       return;
     }
     const filters = ["All", "Learned", "Not yet", ...REGIONS];
     panel.innerHTML = `<div class="stack fade-in">
-      <div><h1>Explore</h1><p class="muted" style="margin:6px 0 0">Browse any country, or click one on the globe. Faded ones are still waiting in your lessons.</p></div>
+      <div class="row"><button class="linkish" data-act="home">← Your atlas</button></div>
+      <div><h1>All countries</h1><p class="muted" style="margin:6px 0 0">Look up any country, or click one on the map. Faded ones are still waiting on an expedition.</p></div>
       <input class="search" id="search" placeholder="Search countries, capitals or currencies…" value="${esc(EXP.q)}">
       <div class="filter">${filters.map((f) => `<button class="${EXP.filter === f ? "on" : ""}" data-act="filter" data-f="${f}">${f}</button>`).join("")}</div>
       ${legend()}
@@ -887,8 +1006,8 @@
     </div>`;
     drawList();
     $("#search").addEventListener("input", (e) => { EXP.q = e.target.value; drawList(); });
-    globeMastery(null); globe.autoSpin = false;
-    setHint("Drag to spin · scroll to zoom · hover for names");
+    globeMastery(null);
+    setHint("Drag to move · scroll to zoom · hover for names");
   }
   function drawList() {
     const q = norm(EXP.q);
@@ -916,8 +1035,10 @@
           <select data-set="order"><option value="regional" ${S.settings.order === "regional" ? "selected" : ""}>Neighbours together</option><option value="mixed" ${S.settings.order === "mixed" ? "selected" : ""}>World mix</option></select></div>
         <div class="setting"><div><div>Typed answers</div><div class="d">Once you know a country well, some questions ask you to type the answer instead of picking one.</div></div>
           <label class="switch"><input type="checkbox" data-set="typing" ${S.settings.typing ? "checked" : ""}><span></span></label></div>
-        <div class="setting"><div><div>Pin capitals on the map</div><div class="d">Questions that ask you to click where a capital city is on the globe. Turn off to skip them everywhere.</div></div>
+        <div class="setting"><div><div>Pin capitals on the map</div><div class="d">Questions that ask you to click where a capital city is on the map. Turn off to skip them everywhere.</div></div>
           <label class="switch"><input type="checkbox" data-set="capMap" ${S.settings.capMap ? "checked" : ""}><span></span></label></div>
+        <div class="setting"><div><div>Professor Barnaby</div><div class="d">He introduces each country in a lesson and hosts the Mystery Country. He is always quiet during quizzes.</div></div>
+          <label class="switch"><input type="checkbox" data-set="guide" ${S.settings.guide !== false ? "checked" : ""}><span></span></label></div>
       </div>
       ${phoneCard()}
       ${backupCard()}
@@ -934,14 +1055,14 @@
       </div>
       <div class="card stack">
         <h3>How it works</h3>
-        <p style="margin:0">Each day you meet a few new countries, then answer a short check. After that, every country you know comes back for review on a growing schedule: 1, 2, 4, 7, 14, 30, 60 and then 120 days. Get it right and the gap grows. Miss it and it comes back tomorrow. Questions rotate between capitals, currencies, languages, flags, facts and finding the country on the globe, and lean toward whatever you find hardest.</p>
+        <p style="margin:0">Each day you meet a few new countries, then answer a short check. After that, every country you know comes back for review on a growing schedule: 1, 2, 4, 7, 14, 30, 60 and then 120 days. Get it right and the gap grows. Miss it and it comes back tomorrow. Questions rotate between capitals, currencies, languages, flags, facts and finding the country on the map, and lean toward whatever you find hardest.</p>
       </div>
       <div class="card stack about">
         <h3>About Globenaut</h3>
         <p style="margin:0"><b>Your data.</b> Your progress is stored only in this browser. Nothing is sent anywhere unless you turn on GitHub sync, which saves it to a private gist in your own GitHub account. No ads, no tracking, no cookies.</p>
         <p style="margin:0"><b>Which countries?</b> The 197 are the 193 UN member states, the two UN observer states (Vatican City and Palestine), Kosovo and Taiwan. Including a place, or how a border is drawn, isn't a statement about its status. Borders follow Natural Earth's de facto lines.</p>
         <p style="margin:0"><b>Facts.</b> Facts and hints were written carefully, but mistakes happen. Spotted one? <a href="https://github.com/abhinayv10/globenaut/issues/new?title=Fact%20check%3A%20" target="_blank" rel="noopener">Report it</a>.</p>
-        <p class="muted" style="margin:0;font-size:12.5px">Map data: Natural Earth (public domain) via world-atlas. Flags: flag-icons (MIT). Libraries: d3 and topojson-client (ISC). Fonts: VT323 and IBM Plex Mono (SIL Open Font License). <a href="https://github.com/abhinayv10/globenaut" target="_blank" rel="noopener">Source code</a>.</p>
+        <p class="muted" style="margin:0;font-size:12.5px">Map data: Natural Earth (public domain) via world-atlas. Flags: flag-icons (MIT). Libraries: d3 and topojson-client (ISC). Fonts: Archivo and EB Garamond (SIL Open Font License). <a href="https://github.com/abhinayv10/globenaut" target="_blank" rel="noopener">Source code</a>.</p>
       </div>
     </div>`;
     panel.querySelectorAll("[data-set]").forEach((el) => el.addEventListener("change", () => {
@@ -949,6 +1070,7 @@
       if (k === "goal") S.settings.goal = Number(el.value);
       if (k === "typing") S.settings.typing = el.checked;
       if (k === "capMap") S.settings.capMap = el.checked;
+      if (k === "guide") { S.settings.guide = el.checked; Guide.enabled(el.checked); }
       if (k === "order") { S.settings.order = el.value; S.curriculum = buildCurriculum(el.value); }
       S.settingsT = Date.now();
       save(); toast("Saved");
@@ -964,7 +1086,7 @@
         S = next; S.epoch = Date.now(); save(); toast("Progress imported"); route("home");
       }).catch(() => toast("That file doesn't look like a Globenaut backup"));
     });
-    globeMastery(null); globeOverview(true); setHint("");
+    globeMastery(null); globeOverview(); setHint("");
     fillSnapshots();
   }
 
@@ -1032,6 +1154,7 @@
 
   // ---------------------------------------------------------------- speech
   const canSpeak = "speechSynthesis" in window;
+  const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg>';
   function speak(code) {
     if (!canSpeak) return;
     const c = BY[code];
@@ -1094,17 +1217,17 @@
       : `<div class="cap-list ${D.hide ? "hide-names" : ""}">${codes.map((k) => `<div class="cap-row" data-act="tile" data-code="${k}">
           <img src="${flagSrc(k)}" alt=""><span class="cn">${esc(BY[k].name)}</span><span class="cv"><b>${esc(BY[k].capital)}</b>${CAP[k] ? `<span class="hk">${esc(CAP[k].hook)}</span>` : ""}</span>
           ${nailed(k, kind) ? `<span class="tick" title="Nailed it">✓</span>` : `<span></span>`}
-          ${canSpeak ? `<button class="speak sm" data-act="speak" data-code="${k}" aria-label="Pronounce">🔊</button>` : ""}</div>`).join("")}</div>`;
+          ${canSpeak ? `<button class="speak sm" data-act="speak" data-code="${k}" aria-label="Pronounce">${SPEAKER}</button>` : ""}</div>`).join("")}</div>`;
     const groups = flags ? window.FLAG_LOOKALIKES : null;
     const tricky = flags
       ? `<details class="card"><summary><h3 style="display:inline">Flags people mix up</h3></summary><div class="look-groups">${groups.map((g) => `<div class="look-row">${g.map((k) => `<button class="look" data-act="open" data-code="${k}"><img src="${flagSrc(k)}" alt=""><span>${esc(BY[k].name)}</span></button>`).join("")}</div>`).join("")}</div></details>`
       : `<details class="card"><summary><h3 style="display:inline">Famous cities that aren't the capital</h3></summary><div class="decoy-list">${Object.keys(DECOYS).filter((k) => BY[k]).sort((a, b) => BY[a].name.localeCompare(BY[b].name)).map((k) => `<div><img src="${flagSrc(k)}" alt=""><b>${esc(BY[k].name)}</b>: ${esc(BY[k].capital)}, <span class="muted">not ${esc(DECOYS[k].join(" or "))}</span></div>`).join("")}</div></details>`;
     panel.innerHTML = `<div class="stack fade-in">
-      <div><h1>${flags ? "Flags" : "Capitals"}</h1><p class="muted" style="margin:6px 0 0">${flags ? "Drill flags on their own. These rounds don't change your daily review schedule." : "Drill capital cities on their own. These rounds don't change your daily review schedule."}</p></div>
+      ${drillHead(kind)}
       <div class="filter">${scopes.map(([s, l]) => `<button class="${D.scope === s ? "on" : ""}" data-act="scope" data-kind="${kind}" data-s="${s}">${esc(l)}</button>`).join("")}</div>
       <div class="card hero stack">
         <h2>${flags ? "Flag quiz" : "Capital quiz"}</h2>
-        <p class="muted" style="margin:0">${flags ? "Name the flag, or pick it out of four." : `Country to capital and capital to country${S.settings.capMap ? ", plus finding the city on the globe" : ""}.`} Up to 15 questions, focused on the ones you miss most.</p>
+        <p class="muted" style="margin:0">${flags ? "Name the flag, or pick it out of four." : `Country to capital and capital to country${S.settings.capMap ? ", plus finding the city on the map" : ""}.`} Up to 15 questions, focused on the ones you miss most.</p>
         <div class="row"><div class="bar" style="flex:1"><span style="width:${codes.length ? (done / codes.length) * 100 : 0}%;background:var(--good)"></span></div><span class="muted" style="font-size:13px">${done}/${codes.length} nailed</span></div>
         <div class="row">
           <button class="btn primary" data-act="drill" data-kind="${kind}">Start ${flags ? "flag" : "capital"} quiz</button>
@@ -1124,8 +1247,24 @@
     const cm = $("#capmap-toggle");
     if (cm) cm.addEventListener("change", (e) => { S.settings.capMap = e.target.checked; S.settingsT = Date.now(); save(); render(); toast(e.target.checked ? "Map questions on" : "Map questions off"); });
     globeMastery(null);
-    if (REGIONS.includes(D.scope)) { const v = BLITZ_VIEW[D.scope]; globe.flyTo(v.ll, v.z); } else globeOverview(true);
-    setHint("Click any country to explore it");
+    if (REGIONS.includes(D.scope)) { const v = BLITZ_VIEW[D.scope]; globe.flyTo(v.ll, v.z); } else globeOverview();
+    setHint("Click any country to look it up");
+  }
+  function drillHead(active) {
+    const tabs = [["flags", "Flags"], ["capitals", "Capitals"], ["blitzpick", "Region blitz"]];
+    return `<div><h1>Drills</h1><p class="muted" style="margin:6px 0 0">Quick rounds on one kind of question. They don't change your review schedule.</p></div>
+      <div class="seg">${tabs.map(([v, l]) => `<button class="${active === v ? "on" : ""}" aria-pressed="${active === v}" data-act="go" data-v="${v}">${l}</button>`).join("")}${learnedCodes().length ? `<button data-act="practice" title="Ten questions on the countries you find hardest">Weak spots</button>` : ""}</div>`;
+  }
+  function renderBlitzPick() {
+    panel.innerHTML = `<div class="stack fade-in">
+      ${drillHead("blitzpick")}
+      <div class="card hero stack"><h2>Region blitz</h2>
+        <p>How many countries can you name before the clock runs out? You get twelve seconds for each country in the continent.</p>
+        <div class="blitz-picks">${REGIONS.map((r) => { const b = S.blitz[r]; const n = LIST.filter((c) => c.region === r).length;
+          return `<button class="btn" data-act="blitz" data-r="${r}">${r}<span class="k">${b ? `best ${b.best}/${n}` : `${n} countries`}</span></button>`; }).join("")}</div></div>
+    </div>`;
+    globeMastery(null); globeOverview();
+    setHint("Pick a continent to start the clock");
   }
 
   // ---------------------------------------------------------------- region blitz
@@ -1161,7 +1300,7 @@
       <div class="blitz-msg" id="bl-msg">Names are accepted as soon as they're spelled right.</div>
       <div class="chips" id="bl-found">${BL.found.map((k) => chip(k, false)).join("")}</div>
     </div>`;
-    blitzPaint(); globe.autoSpin = false;
+    blitzPaint();
     const v = BLITZ_VIEW[BL.region]; globe.flyTo(v.ll, v.z);
     setHint("");
     const inp = $("#bl-input");
@@ -1227,9 +1366,9 @@
     panel.innerHTML = `<div class="stack fade-in">
       <div class="eyebrow">Region blitz · ${esc(BL.region)}</div>
       <div class="row" style="align-items:flex-end;gap:16px"><div class="score-big">${n}/${tot}</div><div class="muted" style="padding-bottom:6px">in ${mmss(BL.took)}${BL.newBest ? " · new best!" : ` · best ${S.blitz[BL.region].best}`}</div></div>
-      <p>${n === tot ? `Every country in ${regionLabel(BL.region)}. Outstanding.` : missed.length <= 5 ? "So close. Here's what slipped through:" : "Here's what you missed. They're shown in red on the globe."}</p>
+      <p>${n === tot ? `Every country in ${regionLabel(BL.region)}. Outstanding.` : missed.length <= 5 ? "So close. Here's what slipped through:" : "Here's what you missed. They're shown in red on the map."}</p>
       ${missed.length ? `<div class="card stack"><h3>Missed (${missed.length})</h3><div class="chips">${missed.map((k) => chip(k, true)).join("")}</div></div>` : ""}
-      <div class="row"><button class="btn primary" data-act="blitz" data-r="${BL.region}">Try again</button><button class="btn" data-act="home">Back to today</button></div>
+      <div class="row"><button class="btn primary" data-act="blitz" data-r="${BL.region}">Try again</button><button class="btn" data-act="go" data-v="blitzpick">Back to drills</button></div>
     </div>`;
     blitzPaint();
     setHint("Green: named · red: missed");
@@ -1409,13 +1548,13 @@
     const c = BY[g.code], left = MY_GUESSES - g.guesses.length, lastG = g.guesses[g.guesses.length - 1];
     if (g.done) {
       if (!g.solved) return [`Ah, it was ${c.name}. A tricky one! We'll crack the next.`, "sad"];
-      if (MY_EVT !== "solve") return [g.mode === "daily" ? `You found ${c.name} today. A new mystery arrives tomorrow!` : `It was ${c.name}. Fancy another?`, "idle"];
+      if (MY_EVT !== "solve") return [g.mode === "daily" ? `You found ${c.name} today. I'll seal a new one in the envelope tonight.` : `It was ${c.name}. Fancy another?`, "idle"];
       if (g.guesses.length === 1 && g.hints === 1) return ["Extraordinary! First clue, first guess!", "happy"];
       return [`Splendid! It was ${c.name} all along.`, "happy"];
     }
     if (MY_EVT === "wrong" && lastG) return [`Not ${BY[lastG].name}, I'm afraid. ${left === 1 ? "One guess left, make it count!" : left + " guesses left."}`, left === 1 ? "excited" : "sad"];
     if (MY_EVT === "hint") return [["", "", "Another clue. Still a tricky one!", "Here's some trivia to narrow it down.", "Now the basics: where it is, what they speak and what they spend.", "The giveaway: its flag, and the first letter of its capital!"][g.hints], g.hints >= 4 ? "excited" : "think"];
-    if (!g.guesses.length && g.hints === 1) return [g.mode === "daily" ? "I'm thinking of a country... Here's my first clue. It's a deep cut!" : "Practice round! I've picked another country. First clue below.", "think"];
+    if (!g.guesses.length && g.hints === 1) return [g.mode === "daily" ? "I've sealed today's country in this envelope. Here's the first clue, and it's a deep cut!" : "A practice round! I've sealed another country in here. First clue below.", "think"];
     return ["Still puzzling? Look over the clues again.", "think"];
   }
   function renderMystery() {
@@ -1472,21 +1611,20 @@
     }
     panel.innerHTML = `<div class="stack fade-in mystery">
       <div class="q-top"><span>${head}${daily ? ` · ${esc(new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }))}` : ""}</span>${g.done ? "" : `<span class="pips" title="Guesses">${pips}</span>`}</div>
-      <div id="guide-slot"></div>
       ${g.done ? "" : `<div class="my-head"><div><h1>Mystery country</h1><p class="muted" style="margin:4px 0 0">Guess it in as few hints and guesses as you can.</p></div>
         <div class="my-points"><b id="my-points">${pointsNow(g)}</b><span>points</span></div></div>`}
       ${g.done ? `${body}<h3>How it went</h3>${guessed}<ol class="hints" id="my-hints">${hints}</ol>` : `<ol class="hints" id="my-hints">${hints}</ol>${guessed}${body}`}
     </div>`;
     const [line, mood] = mysteryLine(g);
-    guide(line, mood);
     mysteryPaint();
+    Guide.show({ text: line, mood, hold: "envelope", aim: g.done ? c.ll : null });
     if (g.done) {
-      globe.autoSpin = false; globe.flyTo([c.ll[0], c.ll[1]], zoomFor(g.code));
+      globe.flyTo([c.ll[0], c.ll[1]], zoomFor(g.code));
       setHint(g.solved ? "Found it!" : `It was ${esc(c.name)}`);
       const sc = $("#my-score");
       if (g.fresh && sc) { delete g.fresh; countUp(sc, g.score); }
     } else {
-      globeOverview(!g.guesses.length);
+      globeOverview();
       setHint("Click a country to pick it as your guess");
       bindGuessInput();
     }
@@ -1538,18 +1676,20 @@
     mysteryGuess(code);
   }
 
-  // Pixel confetti for wins.
+  // Paper confetti for wins.
   function confetti() {
     const cv = document.createElement("canvas"); cv.className = "confetti"; document.body.appendChild(cv);
     const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; const x = cv.getContext("2d"); x.scale(dpr, dpr);
-    const cols = [cssVar("--accent"), cssVar("--gold"), cssVar("--pink"), cssVar("--good"), cssVar("--m0")];
-    const P = Array.from({ length: 140 }, () => ({ x: W / 2 + (Math.random() - 0.5) * 120, y: H * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 4, s: 4 + Math.floor(Math.random() * 3) * 2, c: pick(cols), r: Math.random() < 0.5 }));
+    const cols = ["#d4a537", "#b8452f", "#4f8278", "#f7e9a6", "#e2b65e", "#b49bcb"];
+    const P = Array.from({ length: 120 }, () => ({ x: W / 2 + (Math.random() - 0.5) * 160, y: H * 0.35, vx: (Math.random() - 0.5) * 13, vy: -Math.random() * 12 - 4,
+      w: 6 + Math.random() * 6, h: 3 + Math.random() * 4, a: Math.random() * 6, va: (Math.random() - 0.5) * 0.4, c: pick(cols) }));
     const t0 = performance.now();
     const step = (t) => {
       x.clearRect(0, 0, W, H);
-      P.forEach((p) => { p.vy += 0.42; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; x.fillStyle = p.c; x.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.r ? p.s : p.s / 2); });
-      if (t - t0 < 2600) requestAnimationFrame(step); else cv.remove();
+      P.forEach((p) => { p.vy += 0.36; p.vx *= 0.985; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.scale(1, Math.abs(Math.cos(p.a * 1.7)) * 0.8 + 0.2); x.fillStyle = p.c; x.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); x.restore(); });
+      if (t - t0 < 2800) requestAnimationFrame(step); else cv.remove();
     };
     requestAnimationFrame(step);
   }
@@ -1589,10 +1729,11 @@
       months.push(w === 0 || first.slice(5, 7) !== addDays(first, -7).slice(5, 7) ? new Date(first + "T12:00").toLocaleDateString(undefined, { month: "short" }) : "");
       cells.push(`<div class="hm-col">${col.join("")}</div>`);
     }
+    const stamps = SUBS.filter((s) => expDone(s.sub)).map((s) => s.sub);
     const tricky = learned.filter((c) => S.learned[c].n >= 3).map((c) => ({ c, a: S.learned[c].ok / S.learned[c].n, l: S.learned[c].lapses }))
       .filter((x) => x.a < 0.8).sort((a, b) => a.a - b.a || b.l - a.l).slice(0, 10);
     panel.innerHTML = `<div class="stack fade-in">
-      <div><h1>Stats</h1><p class="muted" style="margin:6px 0 0">How your memory is shaping up.</p></div>
+      <div><h1>Journal</h1><p class="muted" style="margin:6px 0 0">Your expedition log: what you've charted, and how well it's sticking.</p></div>
       <div class="stat-grid six">
         <div class="stat"><div class="n">${learned.length}</div><div class="l">learned</div></div>
         <div class="stat"><div class="n">${mastered}</div><div class="l">mastered</div></div>
@@ -1601,6 +1742,8 @@
         <div class="stat"><div class="n">${streakNow()}</div><div class="l">day streak</div></div>
         <div class="stat"><div class="n">${bestStreak()}</div><div class="l">best streak</div></div>
       </div>
+      <div class="card stack"><h3>Expedition stamps</h3>
+        ${stamps.length ? `<div class="stamps">${stamps.map((sub, i) => stampHTML(sub, false, i)).join("")}</div>` : `<p class="muted" style="margin:0">Finish an expedition and Barnaby stamps it here. There are ${SUBS.length} to complete.</p>`}</div>
       <div class="card stack">
         <h3>Activity · last 20 weeks</h3>
         <div class="heatmap" id="heatmap">
@@ -1624,7 +1767,7 @@
       ${Object.keys(S.blitz).length ? `<div class="card stack"><h3>Region blitz bests</h3><div class="blitz-picks">${REGIONS.filter((r) => S.blitz[r]).map((r) => `<button class="btn" data-act="blitz" data-r="${r}">${r}<span class="k">${S.blitz[r].best}/${S.blitz[r].total}</span></button>`).join("")}</div></div>` : ""}
     </div>`;
     bindTips(panel);
-    globeMastery(null); globeOverview(true);
+    globeMastery(null); globeOverview();
     setHint(learned.length ? "Coloured by how well you know each country" : "");
   }
   // Hover/tap tooltips for chart marks
@@ -1643,7 +1786,10 @@
   // ---------------------------------------------------------------- actions
   const ACT = {
     home: () => route("home"),
-    lesson: startLesson,
+    lesson: () => startLesson(),
+    lessonSub: (el) => startLesson(el.dataset.sub),
+    viewSub: (el) => { const v = subView(el.dataset.sub); globe.flyTo(v.ll, v.z); },
+    browse: () => { EXP.selected = null; route("explore"); },
     review: startReview,
     practice: startPractice,
     lessonNext: () => { if (LES.i < LES.codes.length - 1) { LES.i++; render(); panel.scrollTop = 0; } else startCheck(LES.codes); },
@@ -1713,7 +1859,7 @@
     const el = e.target.closest("[data-act]");
     if (el && !el.disabled && ACT[el.dataset.act]) ACT[el.dataset.act](el, e);
   });
-  document.querySelectorAll("#nav button").forEach((b) => b.addEventListener("click", () => { if (b.dataset.nav === "explore") EXP.selected = null; route(b.dataset.nav); }));
+  document.querySelectorAll("[data-nav]").forEach((b) => b.addEventListener("click", () => route(b.dataset.nav)));
   document.querySelector(".brand").addEventListener("click", () => route("home"));
 
   document.addEventListener("keydown", (e) => {
@@ -1738,7 +1884,7 @@
   // ---------------------------------------------------------------- boot
   window.AtlasSync.init({
     getState: () => S,
-    setState: (s) => { S = repair(s); persist(); if (MY && MY.mode === "daily" && S.mystery[MY.date]) MY = mysteryToday(); if (["home", "explore", "settings", "stats", "flags", "capitals", "mystery"].includes(VIEW)) render(); },
+    setState: (s) => { S = repair(s); persist(); Guide.enabled(S.settings.guide !== false); if (MY && MY.mode === "daily" && S.mystery[MY.date]) MY = mysteryToday(); if (["home", "intro", "expeditions", "explore", "settings", "stats", "flags", "capitals", "blitzpick", "mystery"].includes(VIEW)) render(); },
     onStatus: updateSyncStatus,
   });
   if ("serviceWorker" in navigator && location.protocol === "https:") {
@@ -1757,7 +1903,8 @@
   }
 
   // test hook
+  Guide.enabled(S.settings.guide !== false);
   window.__atlas = { startMystery, mysteryCode, mysteryNo, mysteryRound, roundOrder, MY_ORDER, hintHTML, MY: () => MY, S: () => S, BY, NEI, AREA, CAP, globe, makeQuestion, checkTyped, route, startSession, startDrill, startBlitz, shapeSVG, chooseType, merge: window.AtlasSync.merge };
-  route("home");
+  route(!learnedCodes().length && !LOCAL.get("seenIntro") ? "intro" : "home");
   offerHandoff();
 })();

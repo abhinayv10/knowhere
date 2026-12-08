@@ -1,0 +1,340 @@
+// The world as an antique chart: a flat Natural Earth map drawn on canvas with d3-geo.
+// It keeps the interface the app used for the old globe (flyTo, setZoom, styleFor, markers, labels,
+// onClick, onHover, projection.invert), and adds a dotted route line and a per-frame callback.
+(function () {
+  const SPHERE = { type: "Sphere" };
+  const OCEANS = [
+    { ll: [33, -43], text: "Atlantic Ocean" }, { ll: [-22, -18], text: "Atlantic Ocean" }, { ll: [-10, -118], text: "Pacific Ocean" },
+    { ll: [-28, 172], text: "Pacific Ocean" }, { ll: [-24, 76], text: "Indian Ocean" }, { ll: [-60, 20], text: "Southern Ocean" },
+  ];
+  // Compass points the rhumb lines radiate from, like on an old portolan chart.
+  const ROSES = [[22, -42], [-30, 70], [4, -150]];
+
+  class WorldMap {
+    constructor(canvas, opts) {
+      this.canvas = canvas;
+      this.ctx = canvas.getContext("2d");
+      this.items = opts.items;            // [{feature, code, bounds}]
+      this.borders = opts.borders;        // inner borders (MultiLineString)
+      this.land = opts.land;              // all land merged, for coastlines
+      this.base = document.createElement("canvas");
+      this.bctx = this.base.getContext("2d");
+      this.proj0 = d3.geoNaturalEarth1().rotate([-11, 0]).precision(0.4);
+      this.projection = d3.geoNaturalEarth1().rotate([-11, 0]).precision(0.4);
+      this.graticule = d3.geoGraticule().step([30, 30])();
+      this.cx = 0; this.cy = 0;           // view centre, in unzoomed map pixels from the map's centre
+      this.zoom = 1;
+      this.styleFor = () => null;         // code -> {fill, stroke} | null
+      this.markers = [];                  // [{ll:[lat,lng], color, code, pulse, r, square, ring}]
+      this.labels = [];                   // [{ll:[lat,lng], text, strong, small, dy, color}]
+      this.route = null;                  // [[lat,lng], ...]: a dotted expedition route
+      this.title = "";                    // a line under the chart's title, shown when the whole world fits
+      this.onClick = null; this.onHover = null; this.onFrame = null;
+      this.autoSpin = false;              // kept for the old interface; a flat chart doesn't spin
+      this.interactive = true;
+      this.dirty = true;
+      this._anim = null;
+      this._pointers = new Map();
+      this.readColors();
+      this.resize();
+      new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+      matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { this.readColors(); this.redraw(); });
+      this._bind();
+      requestAnimationFrame((t) => this._frame(t));
+    }
+
+    readColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const v = (n) => cs.getPropertyValue(n).trim();
+      this.colors = {
+        paper: v("--chart-paper"), sea: v("--sea"), ripple: v("--ripple"), land: v("--land"), coast: v("--coast"),
+        border: v("--land-border"), grat: v("--graticule"), rhumb: v("--rhumb"), ink: v("--chart-ink"),
+        label: v("--map-label"), halo: v("--map-halo"), oceanLabel: v("--ocean-label"), marker: v("--hl"),
+      };
+    }
+
+    resize() {
+      const parent = this.canvas.parentElement;
+      const w = parent.clientWidth, h = parent.clientHeight;
+      if (!w || !h) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const old = this.s0;
+      this.w = w; this.h = h; this.dpr = dpr;
+      for (const c of [this.canvas, this.base]) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+      this.canvas.style.width = w + "px"; this.canvas.style.height = h + "px";
+      const pad = Math.max(14, Math.min(w, h) * 0.04);
+      this.proj0.scale(1).translate([0, 0]).fitExtent([[pad, pad], [w - pad, h - pad]], SPHERE);
+      this.s0 = this.proj0.scale(); this.t0 = this.proj0.translate();
+      const b = d3.geoPath(this.proj0).bounds(SPHERE);
+      this.b = [b[0][0] - this.t0[0], b[0][1] - this.t0[1], b[1][0] - this.t0[0], b[1][1] - this.t0[1]];
+      if (old) { this.cx *= this.s0 / old; this.cy *= this.s0 / old; }
+      this.redraw();
+    }
+
+    // ---- view ----
+    _clamp() {
+      const [x0, y0, x1, y1] = this.b, k = this.zoom;
+      const fit = (c, lo, hi, size) => ((hi - lo) * k <= size ? (lo + hi) / 2 : Math.max(lo + size / (2 * k), Math.min(hi - size / (2 * k), c)));
+      this.cx = fit(this.cx, x0, x1, this.w); this.cy = fit(this.cy, y0, y1, this.h);
+    }
+    _apply() {
+      this._clamp();
+      this.projection.scale(this.s0 * this.zoom).translate([this.w / 2 - this.cx * this.zoom, this.h / 2 - this.cy * this.zoom]);
+    }
+    _offset(ll) { const p = this.proj0([ll[1], ll[0]]); return p ? [p[0] - this.t0[0], p[1] - this.t0[1]] : [0, 0]; }
+    redraw() { this.dirty = true; }
+    center() { const p = this.proj0.invert([this.t0[0] + this.cx, this.t0[1] + this.cy]) || [0, 0]; return [p[0], p[1]]; }
+    project(ll) { this._apply(); return this.projection([ll[1], ll[0]]); }
+    // The old globe's zoom numbers, turned into the same amount of detail on the flat map.
+    zoomFrom(z) { return Math.max(1, Math.min(40, z * 0.36 * Math.min(this.w, this.h) / this.s0)); }
+
+    flyTo(ll, zoom, duration) {
+      const k1 = zoom == null ? this.zoom : this.zoomFrom(zoom);
+      const [x1, y1] = this._offset(ll);
+      this._fly(x1, y1, k1, duration);
+    }
+    overview(duration) { if (this.zoom > 1.02 || this._anim) this._fly(0, 0, 1, duration); }
+    _fly(x1, y1, k1, duration) {
+      this._clamp();
+      const from = [this.cx, this.cy, this.w / this.zoom], to = [x1, y1, this.w / k1];
+      const I = d3.interpolateZoom(from, to);
+      const dur = duration || Math.max(500, Math.min(1500, I.duration * 0.9));
+      const start = performance.now();
+      this._anim = (now) => {
+        const t = Math.min(1, (now - start) / dur), v = I(d3.easeCubicInOut(t));
+        this.cx = v[0]; this.cy = v[1]; this.zoom = Math.max(1, this.w / v[2]);
+        this.redraw();
+        if (t >= 1) this._anim = null;
+      };
+    }
+    setZoom(z) { this._anim = null; this.zoom = Math.max(1, Math.min(40, z)); this.redraw(); }
+    zoomAt(pt, f) {
+      this._anim = null;
+      const k = this.zoom, k1 = Math.max(1, Math.min(40, k * f));
+      const ux = this.cx + (pt[0] - this.w / 2) / k, uy = this.cy + (pt[1] - this.h / 2) / k;
+      this.zoom = k1; this.cx = ux - (pt[0] - this.w / 2) / k1; this.cy = uy - (pt[1] - this.h / 2) / k1;
+      this.redraw();
+    }
+
+    // ---- drawing ----
+    _frame(now) {
+      if (this._anim) this._anim(now);
+      if (this.dirty) {
+        this._drawBase(); this.dirty = false; this._overlay(now);
+        if (this.onFrame) this.onFrame();
+        if (this._hoverPt && !this._dragging && this.onHover) {
+          const h = this.interactive ? this.hitTest(this._hoverPt[0], this._hoverPt[1]) : null;
+          this.onHover(h && h.code ? h.code : null, this._hoverPt);
+        }
+      } else if (this.markers.some((m) => m.pulse)) this._overlay(now);
+      requestAnimationFrame((t) => this._frame(t));
+    }
+
+    _drawBase() {
+      if (!this.w) return;
+      this._apply();
+      const ctx = this.bctx, c = this.colors, p = this.projection, k = this.zoom;
+      const path = d3.geoPath(p, ctx);
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      ctx.fillStyle = c.paper; ctx.fillRect(0, 0, this.w, this.h);
+
+      // the sea, and everything inside the chart's edge
+      ctx.save();
+      ctx.beginPath(); path(SPHERE); ctx.fillStyle = c.sea; ctx.fill(); ctx.clip();
+
+      // rhumb lines
+      ctx.strokeStyle = c.rhumb; ctx.lineWidth = 0.7; ctx.beginPath();
+      const reach = Math.hypot(this.w, this.h) * 1.2;
+      for (const r of ROSES) {
+        const o = p([r[1], r[0]]); if (!o) continue;
+        for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.moveTo(o[0], o[1]); ctx.lineTo(o[0] + Math.cos(a) * reach, o[1] + Math.sin(a) * reach); }
+      }
+      ctx.stroke();
+      ctx.beginPath(); path(this.graticule); ctx.strokeStyle = c.grat; ctx.lineWidth = 0.6; ctx.stroke();
+
+      // ocean names
+      if (k < 2.6 && this.s0 * k > 100) {
+        ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = c.oceanLabel;
+        ctx.font = `italic ${Math.round(Math.max(10, Math.min(19, this.s0 * k * 0.08)))}px "EB Garamond", Georgia, serif`;
+        if ("letterSpacing" in ctx) ctx.letterSpacing = "3px";
+        for (const o of OCEANS) { const q = p([o.ll[1], o.ll[0]]); if (q) ctx.fillText(o.text, q[0], q[1]); }
+        if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+      }
+
+      // coastal ripples: the hatched water lines engravers drew along every shore
+      ctx.lineJoin = "round"; ctx.strokeStyle = c.ripple;
+      ctx.beginPath(); path(this.land);
+      for (const [lw, a] of [[13, 0.07], [8, 0.11], [4, 0.2]]) { ctx.globalAlpha = a; ctx.lineWidth = lw; ctx.stroke(); }
+      ctx.globalAlpha = 1;
+
+      // land, grouped by fill colour
+      const groups = new Map(), strokes = [];
+      for (const it of this.items) {
+        const s = this.styleFor(it.code) || null;
+        const fill = (s && s.fill) || c.land;
+        if (!groups.has(fill)) groups.set(fill, []);
+        groups.get(fill).push(it.feature);
+        if (s && s.stroke) strokes.push([it.feature, s.stroke]);
+      }
+      for (const [fill, feats] of groups) { ctx.beginPath(); for (const f of feats) path(f); ctx.fillStyle = fill; ctx.fill(); }
+      ctx.beginPath(); path(this.borders); ctx.strokeStyle = c.border; ctx.lineWidth = 0.7; ctx.setLineDash(k > 3 ? [3, 2] : []); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); path(this.land); ctx.strokeStyle = c.coast; ctx.lineWidth = 0.9; ctx.stroke();
+      for (const [f, col] of strokes) { ctx.beginPath(); path(f); ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.stroke(); }
+      ctx.restore();
+
+      // the chart's double-ruled edge
+      ctx.beginPath(); path(SPHERE); ctx.strokeStyle = c.ink; ctx.lineWidth = 3.2; ctx.stroke();
+      ctx.strokeStyle = c.paper; ctx.lineWidth = 1.2; ctx.stroke();
+
+      // the title, in the paper above the world when there's room
+      const top = this.h / 2 - this.cy * k + this.b[1] * k;
+      if (k < 1.35 && top > 74) {
+        const a = Math.min(1, (1.35 - k) / 0.25), size = Math.round(Math.max(22, Math.min(36, top * 0.24))), y = top * 0.5;
+        ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = c.ink; ctx.strokeStyle = c.ink; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = `600 ${size}px "EB Garamond", Georgia, serif`;
+        if ("letterSpacing" in ctx) ctx.letterSpacing = Math.round(size * 0.32) + "px";
+        const main = "THE WORLD", tw = ctx.measureText(main).width;
+        ctx.fillText(main, this.w / 2 + size * 0.16, y - (this.title ? size * 0.32 : 0));
+        if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+        const ly = y - (this.title ? size * 0.32 : 0), half = tw / 2 + 18;
+        ctx.lineWidth = 1;
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(this.w / 2 + sgn * half, ly); ctx.lineTo(this.w / 2 + sgn * (half + 46), ly); ctx.stroke();
+          ctx.beginPath(); ctx.arc(this.w / 2 + sgn * (half + 50), ly, 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        if (this.title) { ctx.font = `italic ${Math.round(size * 0.5)}px "EB Garamond", Georgia, serif`; ctx.fillText(this.title, this.w / 2, y + size * 0.55); }
+        ctx.restore();
+      }
+    }
+
+    _overlay(now) {
+      const ctx = this.ctx, c = this.colors, p = this.projection;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.drawImage(this.base, 0, 0);
+      ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+
+      if (this.route && this.route.length > 1) {
+        const pts = this.route.map((ll) => p([ll[1], ll[0]])).filter(Boolean);
+        ctx.save();
+        ctx.strokeStyle = c.ink; ctx.lineWidth = 2; ctx.setLineDash([2, 6]); ctx.lineCap = "round"; ctx.globalAlpha = 0.75;
+        ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1], b = pts[i], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1];
+          ctx.quadraticCurveTo(mx - dy * 0.18, my + dx * 0.18, b[0], b[1]);
+        }
+        ctx.stroke(); ctx.restore();
+      }
+
+      for (const m of this.markers) {
+        const q = p([m.ll[1], m.ll[0]]); if (!q) continue;
+        const [x, y] = q, col = m.color || c.marker;
+        if (m.pulse) {
+          const ph = (now % 1600) / 1600;
+          ctx.beginPath(); ctx.arc(x, y, 6 + ph * 16, 0, 2 * Math.PI);
+          ctx.strokeStyle = col; ctx.globalAlpha = 1 - ph; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
+        }
+        const r = m.r || 5;
+        ctx.beginPath();
+        if (m.square) { ctx.moveTo(x, y - r - 1); ctx.lineTo(x + r + 1, y); ctx.lineTo(x, y + r + 1); ctx.lineTo(x - r - 1, y); ctx.closePath(); }
+        else ctx.arc(x, y, r, 0, 2 * Math.PI);
+        ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.4; ctx.strokeStyle = m.ring || c.coast; ctx.stroke();
+      }
+      ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
+      const spacing = "letterSpacing" in ctx;
+      for (const l of this.labels) {
+        const q = p([l.ll[1], l.ll[0]]); if (!q) continue;
+        const text = l.small ? l.text : l.text.toUpperCase();
+        ctx.font = l.strong ? '600 17px "EB Garamond", Georgia, serif' : l.small ? 'italic 15px "EB Garamond", Georgia, serif' : '500 12px "EB Garamond", Georgia, serif';
+        if (spacing) ctx.letterSpacing = l.small ? "0px" : l.strong ? "2px" : "1.4px";
+        const yy = q[1] + (l.dy || 0);
+        ctx.strokeStyle = c.halo; ctx.lineWidth = 4; ctx.strokeText(text, q[0], yy);
+        ctx.fillStyle = l.color || c.label; ctx.fillText(text, q[0], yy);
+      }
+      if (spacing) ctx.letterSpacing = "0px";
+    }
+
+    // ---- hit testing ----
+    hitTest(x, y) {
+      this._apply();
+      const p = this.projection, ll = p.invert([x, y]);
+      if (!ll || !isFinite(ll[0]) || !isFinite(ll[1])) return null;
+      const back = p(ll);
+      if (!back || Math.hypot(back[0] - x, back[1] - y) > 1.5) return null;   // outside the chart's edge
+      for (const m of this.markers) {
+        if (!m.code) continue;
+        const q = p([m.ll[1], m.ll[0]]);
+        if (q && Math.hypot(q[0] - x, q[1] - y) < 12) return { code: m.code, ll: m.ll, marker: true };
+      }
+      const [lng, lat] = ll;
+      for (const it of this.items) {
+        const [[x0, y0], [x1, y1]] = it.bounds;
+        if (lat < y0 - 0.5 || lat > y1 + 0.5) continue;
+        if (x0 <= x1 ? (lng < x0 - 0.5 || lng > x1 + 0.5) : (lng < x0 - 0.5 && lng > x1 + 0.5)) continue;
+        if (d3.geoContains(it.feature, ll)) return { code: it.code, ll: [lat, lng] };
+      }
+      return { code: null, ll: [lat, lng] };
+    }
+
+    _bind() {
+      const el = this.canvas;
+      let start = null, c0 = null, moved = false, pinch0 = null;
+      const pos = (e) => { const b = el.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+      el.addEventListener("pointerdown", (e) => {
+        if (!this.interactive) return;
+        el.setPointerCapture(e.pointerId);
+        this._pointers.set(e.pointerId, pos(e));
+        if (this._pointers.size === 2) {
+          const [a, b] = [...this._pointers.values()];
+          pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: this.zoom, mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+        } else { start = pos(e); c0 = [this.cx, this.cy]; moved = false; }
+        this._dragging = true; this._anim = null;
+        if (this.onHover) this.onHover(null);
+      });
+      el.addEventListener("pointermove", (e) => {
+        const pt = pos(e);
+        if (this._pointers.has(e.pointerId)) {
+          this._pointers.set(e.pointerId, pt);
+          if (this._pointers.size === 2 && pinch0) {
+            const [a, b] = [...this._pointers.values()];
+            const f = (pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d) / this.zoom;
+            this.zoomAt(pinch0.mid, f); moved = true; return;
+          }
+          if (!start) return;
+          const dx = pt[0] - start[0], dy = pt[1] - start[1];
+          if (Math.hypot(dx, dy) > 4) moved = true;
+          this.cx = c0[0] - dx / this.zoom; this.cy = c0[1] - dy / this.zoom;
+          this.redraw();
+          if (this.onHover) this.onHover(null);
+        } else if (this.onHover && this.interactive && e.pointerType !== "touch") {
+          this._hoverPt = pt;
+          const h = this.hitTest(pt[0], pt[1]);
+          this.onHover(h && h.code ? h.code : null, pt);
+        }
+      });
+      const end = (e) => {
+        if (!this._pointers.has(e.pointerId)) return;
+        this._pointers.delete(e.pointerId);
+        if (this._pointers.size < 2) pinch0 = null;
+        if (this._pointers.size === 0) {
+          this._dragging = false;
+          if (start && !moved && this.onClick) {
+            const pt = pos(e); const h = this.hitTest(pt[0], pt[1]);
+            if (h) this.onClick(h, pt);
+          }
+          start = null;
+        }
+      };
+      el.addEventListener("pointerup", end);
+      el.addEventListener("pointercancel", end);
+      el.addEventListener("pointerleave", () => { this._hoverPt = null; if (this.onHover && !this._dragging) this.onHover(null); });
+      el.addEventListener("wheel", (e) => {
+        if (!this.interactive) return;
+        e.preventDefault();
+        if (this.onHover) this.onHover(null);
+        this.zoomAt(pos(e), Math.exp(-e.deltaY * 0.0015));
+      }, { passive: false });
+    }
+  }
+  window.WorldMap = WorldMap;
+})();

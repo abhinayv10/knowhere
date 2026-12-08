@@ -16,43 +16,60 @@
   </script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Globenaut</title>
-  <meta name="description" content="Learn every country on an interactive globe, 5 a day, and play the daily Mystery Country game.">
-  <meta name="theme-color" content="#1b130c">
+  <meta name="description" content="Learn every country on Earth, five at a time, on an antique world map that fills in as you learn. Professor Barnaby guides each expedition and hosts the daily Mystery Country game.">
+  <meta name="theme-color" content="#2b1d15">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Globenaut">
-  <link rel="preload" href="fonts/vt323-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/plex-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/garamond-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="logo" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="#2b1d15"/><circle cx="16" cy="16" r="9" fill="none" stroke="#d4a537" stroke-width="2.4"/><ellipse cx="16" cy="16" rx="4" ry="9" fill="none" stroke="#f7e9a6" stroke-width="1.8"/><path d="M7 16h18" stroke="#f7e9a6" stroke-width="1.8"/></symbol>
+  </svg>
   <header class="topbar">
-    <div class="brand" role="link" tabindex="0"><span class="brand-mark" aria-hidden="true"></span><span class="brand-word">Globe<span>naut</span></span></div>
+    <div class="brand" role="link" tabindex="0" aria-label="Globenaut: your atlas"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><use href="#logo"/></svg><span class="brand-word">Globenaut</span></div>
     <nav class="nav" id="nav" aria-label="Sections">
-      <button data-nav="home"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v2H2zM2 5h2v9H2zM12 5h2v9h-2zM2 12h12v2H2zM5 1h2v3H5zM9 1h2v3H9zM5 7h2v2H5zM9 7h2v2H9z"/></svg><span>Today</span></button>
-      <button data-nav="mystery"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h6v2H5zM3 3h2v4H3zM11 3h2v5h-2zM9 8h2v2H9zM7 10h2v2H7zM7 13h2v2H7z"/></svg><span>Mystery</span></button>
-      <button data-nav="flags"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1h2v14H3zM5 2h9v1h-1v2h-1v2h1v2h1v1H5z"/></svg><span>Flags</span></button>
-      <button data-nav="capitals"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M5 1h6v2h2v6h-2v2H9v2H7v-2H5V9H3V3h2zM7 4h2v3H7z"/><path d="M6 14h4v1H6z"/></svg><span>Capitals</span></button>
-      <button data-nav="explore"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h6v2H5zM3 3h2v2H3zM11 3h2v2h-2zM1 5h2v6H1zM13 5h2v6h-2zM3 11h2v2H3zM11 11h2v2h-2zM5 13h6v2H5zM7 3h2v10H7zM3 7h10v2H3z"/></svg><span>Explore</span></button>
-      <button data-nav="stats"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 13h14v2H1zM2 8h3v5H2zM6.5 3h3v10h-3zM11 6h3v7h-3z"/></svg><span>Stats</span></button>
-      <button data-nav="settings"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M7 1h2v2h2V2h2v2h-1v2h2v2h1v2h-1v2h-2v2h-2v1H9v1H7v-1H5v-1H3v-2H2v-2H1V8h1V6h2V4H3V2h2v1h2zM7 6h2v1h1v2H9v1H7V9H6V7h1z"/></svg><span>Settings</span></button>
+      <button data-nav="intro" class="nav-intro"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Introduction</span></button>
+      <button data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5zM9 4v13.5M15 6.5V20"/></svg><span>Atlas</span></button>
+      <button data-nav="expeditions"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg><span>Expeditions</span></button>
+      <button data-nav="drills"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg><span>Drills</span></button>
+      <button data-nav="mystery"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/><circle cx="12" cy="13" r="2.2"/></svg><span>Mystery</span></button>
+      <button data-nav="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 012-2h12v15H7a2 2 0 00-2 2zM5 5v15a2 2 0 002 1h12M9 7h6"/></svg><span>Journal</span></button>
     </nav>
-    <div class="streak" id="streak" title="Day streak"></div>
+    <div class="top-right">
+      <div class="streak" id="streak" title="Day streak"></div>
+      <button class="icon-btn intro-btn" data-nav="intro" aria-label="Introduction"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></button>
+      <button class="icon-btn" data-nav="settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button>
+    </div>
   </header>
   <main class="layout">
     <section class="globe-wrap" id="globe-wrap">
-      <div class="globe-glow" aria-hidden="true"></div>
-      <canvas id="globe" aria-label="Interactive globe. Drag to rotate, scroll to zoom."></canvas>
-      <div class="globe-tip" id="globe-tip" hidden></div>
+      <div class="sheet">
+        <canvas id="globe" aria-label="World map. Drag to move, scroll or pinch to zoom, and click a country."></canvas>
+        <svg class="rose" viewBox="-50 -56 100 106" aria-hidden="true">
+          <circle r="35" fill="none" stroke="currentColor" stroke-width=".9"/>
+          <circle r="31" fill="none" stroke="currentColor" stroke-width=".5"/>
+          <g opacity=".55"><path d="M0 -30L2.5 -2.5 0 0z" fill="currentColor" transform="rotate(22.5)"/><path d="M0 -30L2.5 -2.5 0 0z" fill="currentColor" transform="rotate(67.5)"/><path d="M0 -30L2.5 -2.5 0 0z" fill="currentColor" transform="rotate(112.5)"/><path d="M0 -30L2.5 -2.5 0 0z" fill="currentColor" transform="rotate(157.5)"/><path d="M0 -30L2.5 -2.5 0 0z" fill="currentColor" transform="rotate(202.5)"/><path d="M0 -30L2.5 -2.5 0 0z" fill="currentColor" transform="rotate(247.5)"/><path d="M0 -30L2.5 -2.5 0 0z" fill="currentColor" transform="rotate(292.5)"/><path d="M0 -30L2.5 -2.5 0 0z" fill="currentColor" transform="rotate(337.5)"/></g>
+          <g transform="rotate(45)"><path d="M0 -32L5 -5 0 0z" fill="currentColor"/><path d="M0 -32L-5 -5 0 0z" fill="#d4a537"/><path d="M0 -32L5 -5 0 0z" fill="currentColor" transform="rotate(90)"/><path d="M0 -32L-5 -5 0 0z" fill="#d4a537" transform="rotate(90)"/><path d="M0 -32L5 -5 0 0z" fill="currentColor" transform="rotate(180)"/><path d="M0 -32L-5 -5 0 0z" fill="#d4a537" transform="rotate(180)"/><path d="M0 -32L5 -5 0 0z" fill="currentColor" transform="rotate(270)"/><path d="M0 -32L-5 -5 0 0z" fill="#d4a537" transform="rotate(270)"/></g>
+          <g><path d="M0 -46L7 -7 0 0z" fill="currentColor"/><path d="M0 -46L-7 -7 0 0z" fill="#d4a537"/><path d="M0 -46L7 -7 0 0z" fill="currentColor" transform="rotate(90)"/><path d="M0 -46L-7 -7 0 0z" fill="#d4a537" transform="rotate(90)"/><path d="M0 -46L7 -7 0 0z" fill="currentColor" transform="rotate(180)"/><path d="M0 -46L-7 -7 0 0z" fill="#d4a537" transform="rotate(180)"/><path d="M0 -46L7 -7 0 0z" fill="currentColor" transform="rotate(270)"/><path d="M0 -46L-7 -7 0 0z" fill="#d4a537" transform="rotate(270)"/></g>
+          <circle r="3.2" fill="#d4a537" stroke="currentColor" stroke-width=".8"/>
+          <text y="-48" text-anchor="middle" font-family="EB Garamond, Georgia, serif" font-size="12" font-weight="600" fill="currentColor">N</text>
+        </svg>
+        <div class="globe-tip" id="globe-tip" hidden></div>
+      </div>
       <div class="globe-hint" id="globe-hint"></div>
       <div class="globe-controls">
         <button id="zoom-in" aria-label="Zoom in">+</button>
         <button id="zoom-out" aria-label="Zoom out">−</button>
-        <button id="zoom-reset" aria-label="Reset view">⟲</button>
+        <button id="zoom-reset" aria-label="Show the whole world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
       </div>
     </section>
     <section class="panel" id="panel" aria-live="polite"></section>
@@ -73,7 +90,7 @@
   <script src="js/hints-africa.js"></script>
   <script src="js/hints-americas-oceania.js"></script>
   <script src="js/sync.js"></script>
-  <script src="js/globe.js"></script>
+  <script src="js/map.js"></script>
   <script src="js/guide.js"></script>
   <script src="js/app.js"></script>
 </body>

@@ -26,7 +26,9 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
   try {
     await open();
     check((await page.title()) === "Globenaut", "page loads with the Globenaut title");
-    check(!!(await page.$(".mystery-card")), "home shows the daily Mystery card");
+    check(!!(await page.$(".intro-hero")), "a first visit opens the introduction");
+    await click('[data-nav="home"]');
+    check(!!(await page.$(".mystery-card")), "the atlas shows the daily Mystery card");
 
     // --- lesson and its quick check
     await click('[data-act="lesson"]');
@@ -78,10 +80,16 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
     check(await A(() => Object.keys(localStorage).some((k) => k.startsWith("atlasDaily.v1.unreadable-"))), "an unreadable save is copied aside before starting fresh");
 
     // --- every screen renders
-    for (const v of ["flags", "capitals", "explore", "stats", "settings", "home"]) { await click(`[data-nav="${v}"]`); await sleep(200); }
+    for (const v of ["intro", "expeditions", "drills", "mystery", "stats", "settings", "home"]) { await click(`.topbar [data-nav="${v}"]`); await sleep(200); }
+    await click('[data-act="browse"]');
+    check(!!(await page.$("#list button")), "the country list opens from the atlas");
+    await click('[data-nav="drills"]'); await click('[data-act="go"][data-v="capitals"]');
+    check(!!(await page.$(".cap-list")), "drills switch between flags and capitals");
+    await click('[data-nav="expeditions"]');
+    check((await page.$$(".exp-row")).length > 15, "expeditions list every sub-region");
     await click('[data-nav="settings"]');
     check(!!(await page.$(".about")) && !!(await page.$("details.advanced")), "settings has the About section and GitHub sync under Advanced");
-    await click('[data-nav="flags"]'); await click('[data-act="drill"]');
+    await click('[data-nav="drills"]'); await click('[data-act="go"][data-v="flags"]'); await click('[data-act="drill"]');
     check(!!(await page.$(".choice, .answer-input")), "a flag quiz starts");
     await A(() => window.__atlas.startBlitz("Europe")); await sleep(300);
     check(!!(await page.$("#bl-input")), "region blitz starts");
@@ -89,7 +97,7 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
 
     // --- phone layout
     await page.setViewport({ width: 375, height: 812, isMobile: true, hasTouch: true });
-    for (const v of ["home", "mystery", "settings"]) {
+    for (const v of ["intro", "home", "expeditions", "mystery", "settings"]) {
       await A((v) => window.__atlas.route(v), v); await sleep(250);
       check(await A(() => document.documentElement.scrollWidth <= innerWidth), `no sideways scrolling on a phone (${v})`);
     }
