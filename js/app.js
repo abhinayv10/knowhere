@@ -554,10 +554,12 @@
     panel.innerHTML = `<div class="stack fade-in">
       <div class="q-top"><span>${esc(SES.title)}${it.retry ? " · second try" : ""} · ${Math.min(SES.i + 1, total)} of ${total}</span><button class="linkish" data-act="endSession">End session</button></div>
       <div class="progress-line"><span style="width:${(SES.i / total) * 100}%"></span></div>
+      <div id="guide-slot"></div>
       <div class="q-prompt">${q.prompt}</div>
       ${body}
       <div id="feedback"></div>
     </div>`;
+    guide(QUIZ_LINES[SES.i % QUIZ_LINES.length], SES.i % 3 === 2 ? "think" : "idle", true);
     // globe for the question
     setHint("");
     if (q.globe === "focus") globeFocus(q.code, { labels: false, hover: false });
@@ -591,6 +593,9 @@
       ${hook ? `<div class="hook">💡 ${esc(hook)}</div>` : ""}
     </div>
     <div class="row" style="margin-top:14px"><button class="btn primary" data-act="next">${nextLabel}<span class="k">Enter</span></button></div>`;
+    let run = 0; for (let j = SES.results.length - 1; j >= 0 && SES.results[j].correct; j--) run++;
+    if (correct) guideSay(run >= 3 && run % 3 === 0 ? `${run} in a row! You're on fire.` : pick(["Splendid!", "Bang on!", "Top-notch navigating!", "Right as rain!", "Spot on, explorer!"]), run >= 3 ? "excited" : "happy");
+    else guideSay(`${pick(["Ah, not quite.", "Close, but no.", "Whoops!"])} It's ${correctText}.${SES.mode === "review" && !it.retry ? " We'll try it again shortly." : ""}`, "sad");
     panel.querySelectorAll(".choice").forEach((b) => (b.disabled = true));
     panel.querySelectorAll(".flag-choices").forEach((b) => b.classList.add("revealed"));
     panel.querySelectorAll('[data-act="dontknow"]').forEach((b) => b.closest(".row").remove());
@@ -649,6 +654,7 @@
     if (SES.mode === "check") extra = `<p class="muted">These countries are now in your review deck. The first review is tomorrow, and the gaps grow as you keep getting them right.</p>`;
     if (SES.mode === "review") extra = `<p class="muted">Correct answers push a country further into the future (up to four months). Misses bring it back tomorrow.</p>`;
     panel.innerHTML = `<div class="stack fade-in">
+      <div id="guide-slot"></div>
       <div class="eyebrow">${esc(SES.title)} complete</div>
       <div class="row" style="align-items:flex-end;gap:16px"><div class="score-big">${right}/${total}</div><div class="muted" style="padding-bottom:6px">${pct}% correct</div></div>
       <p>${msg}</p>${extra}
@@ -661,6 +667,7 @@
         ${remainingNew() > 0 && SES.mode !== "check" ? `<button class="btn" data-act="lesson">Learn today's new countries</button>` : ""}
         ${learnedCodes().length ? `<button class="btn ghost" data-act="practice">Practice more</button>` : ""}
       </div>`}</div>`;
+    guide(pct === 100 ? "Flawless! I couldn't have done better myself." : pct >= 80 ? "Splendid work, explorer!" : pct >= 50 ? "Good going. We'll revisit the tricky ones." : "A tough round, but that's how maps get drawn. Onward!", pct >= 80 ? "happy" : pct >= 50 ? "idle" : "sad");
     globeMastery(null); globeOverview(true); setHint("");
   }
 
@@ -789,6 +796,24 @@
       ${g && g.done ? `<button class="btn ghost" data-act="myPractice">Practice round</button>` : ""}</div></div>`;
   }
 
+  // ---------------------------------------------------------------- Professor Barnaby (js/guide.js)
+  const guide = (text, mood, small) => { if (window.Guide) window.Guide.render($("#guide-slot"), text, mood, { small }); };
+  const guideSay = (text, mood) => { if (window.Guide) window.Guide.say(text, mood); };
+  function lessonLine(c, i, n) {
+    const nei = [...NEI[c.code]].map((k) => BY[k]);
+    const extras = [];
+    if (!nei.length) extras.push("No land borders at all!");
+    else if (nei.length === 1) extras.push(`It has just one neighbour: ${nei[0].name}.`);
+    else if (nei.length >= 7) extras.push(`It borders ${nei.length} countries. Busy neighbourhood!`);
+    else extras.push(`It shares borders with ${nei.length} countries.`);
+    if (c.langs.length >= 3) extras.push(`They have ${c.langs.length} official languages there!`);
+    const extra = extras[(i + c.code.charCodeAt(0)) % extras.length];
+    if (i === 0) return `Welcome aboard, explorer! First stop: ${c.name}. ${extra}`;
+    if (i === n - 1) return `Last stop today: ${c.name}. ${extra} Then a quick check, so look closely!`;
+    return `${["Onward to", "Next stop:", "Now for", "Off we go to"][i % 4]} ${c.name}. ${extra}`;
+  }
+  const QUIZ_LINES = ["Let's see what stuck.", "Have a think.", "Take your time, explorer.", "Steady now.", "You know this one.", "Ooh, a good one."];
+
   function startLesson() {
     const k = remainingNew() || S.settings.goal;
     const codes = nextNew(k);
@@ -826,12 +851,14 @@
     panel.innerHTML = `<div class="stack fade-in">
       <div class="q-top"><span>New country ${LES.i + 1} of ${n}</span><button class="linkish" data-act="home">Exit lesson</button></div>
       <div class="steps">${LES.codes.map((_, i) => `<span class="${i < LES.i ? "done" : i === LES.i ? "now" : ""}"></span>`).join("")}</div>
+      <div id="guide-slot"></div>
       ${countryCard(c, true)}
       <div class="row">
         <button class="btn ghost" data-act="lessonBack" ${LES.i === 0 ? "disabled" : ""}>Back</button>
         <span class="spacer"></span>
         <button class="btn primary" data-act="lessonNext">${last ? "Start quick check" : "Next country"}<span class="k">→</span></button>
       </div></div>`;
+    guide(lessonLine(c, LES.i, n), LES.i === 0 ? "excited" : "idle");
     globeFocus(code, { labels: true, capital: true });
     setHint("Highlighted with its neighbours · ■ marks the capital · drag to look around");
   }
@@ -1291,6 +1318,7 @@
   }
 
   let MY = null;   // the game on screen: { mode, date, code, hints, guesses, done, solved }
+  let MY_EVT = "";  // what just happened, so Barnaby can react: start, hint, wrong, solve, lose
   function mysteryToday() {
     const d = today();
     S.mystery = S.mystery || {};
@@ -1304,6 +1332,7 @@
       const code = pick(MY_ORDER.filter((k) => !avoid.has(k)));
       MY = { mode: "practice", code, hints: 1, guesses: [], done: false, solved: false };
     } else MY = mysteryToday();
+    MY_EVT = "start";
     route("mystery");
   }
   function persistMystery() {
@@ -1314,7 +1343,7 @@
   }
   function mysteryHint() {
     if (!MY || MY.done || MY.hints >= 5) return;
-    MY.hints++;
+    MY.hints++; MY_EVT = "hint";
     persistMystery(); render();
     const list = $("#my-hints"); if (list) list.lastElementChild.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
@@ -1322,9 +1351,9 @@
     if (!MY || MY.done || !code) return;
     const msg = $("#my-msg");
     if (MY.guesses.includes(code)) { if (msg) { msg.textContent = `You already guessed ${BY[code].name}.`; msg.className = "blitz-msg bad-text"; } return; }
-    MY.guesses.push(code);
-    if (code === MY.code) { MY.done = true; MY.solved = true; }
-    else if (MY.guesses.length >= MY_GUESSES) { MY.done = true; MY.solved = false; }
+    MY.guesses.push(code); MY_EVT = "wrong";
+    if (code === MY.code) { MY.done = true; MY.solved = true; MY_EVT = "solve"; }
+    else if (MY.guesses.length >= MY_GUESSES) { MY.done = true; MY.solved = false; MY_EVT = "lose"; }
     if (MY.done) finishMystery();
     else persistMystery();
     render();
@@ -1375,6 +1404,19 @@
     if (showAns && isSmall(MY.code)) globe.markers.push({ ll: BY[MY.code].ll, code: MY.code, r: 5, color: MY.solved ? V.found : V.hl, pulse: true, square: true });
     globe.labels = showAns ? [{ ll: BY[MY.code].ll, text: BY[MY.code].name, strong: true, dy: isSmall(MY.code) ? -18 : 0 }] : [];
     globe.redraw();
+  }
+  function mysteryLine(g) {
+    const c = BY[g.code], left = MY_GUESSES - g.guesses.length, lastG = g.guesses[g.guesses.length - 1];
+    if (g.done) {
+      if (!g.solved) return [`Ah, it was ${c.name}. A tricky one! We'll crack the next.`, "sad"];
+      if (MY_EVT !== "solve") return [g.mode === "daily" ? `You found ${c.name} today. A new mystery arrives tomorrow!` : `It was ${c.name}. Fancy another?`, "idle"];
+      if (g.guesses.length === 1 && g.hints === 1) return ["Extraordinary! First clue, first guess!", "happy"];
+      return [`Splendid! It was ${c.name} all along.`, "happy"];
+    }
+    if (MY_EVT === "wrong" && lastG) return [`Not ${BY[lastG].name}, I'm afraid. ${left === 1 ? "One guess left, make it count!" : left + " guesses left."}`, left === 1 ? "excited" : "sad"];
+    if (MY_EVT === "hint") return [["", "", "Another clue. Still a tricky one!", "Here's some trivia to narrow it down.", "Now the basics: where it is, what they speak and what they spend.", "The giveaway: its flag, and the first letter of its capital!"][g.hints], g.hints >= 4 ? "excited" : "think"];
+    if (!g.guesses.length && g.hints === 1) return [g.mode === "daily" ? "I'm thinking of a country... Here's my first clue. It's a deep cut!" : "Practice round! I've picked another country. First clue below.", "think"];
+    return ["Still puzzling? Look over the clues again.", "think"];
   }
   function renderMystery() {
     if (!MY) MY = mysteryToday();
@@ -1430,10 +1472,13 @@
     }
     panel.innerHTML = `<div class="stack fade-in mystery">
       <div class="q-top"><span>${head}${daily ? ` · ${esc(new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }))}` : ""}</span>${g.done ? "" : `<span class="pips" title="Guesses">${pips}</span>`}</div>
+      <div id="guide-slot"></div>
       ${g.done ? "" : `<div class="my-head"><div><h1>Mystery country</h1><p class="muted" style="margin:4px 0 0">Guess it in as few hints and guesses as you can.</p></div>
         <div class="my-points"><b id="my-points">${pointsNow(g)}</b><span>points</span></div></div>`}
       ${g.done ? `${body}<h3>How it went</h3>${guessed}<ol class="hints" id="my-hints">${hints}</ol>` : `<ol class="hints" id="my-hints">${hints}</ol>${guessed}${body}`}
     </div>`;
+    const [line, mood] = mysteryLine(g);
+    guide(line, mood);
     mysteryPaint();
     if (g.done) {
       globe.autoSpin = false; globe.flyTo([c.ll[0], c.ll[1]], zoomFor(g.code));
@@ -1498,7 +1543,7 @@
     const cv = document.createElement("canvas"); cv.className = "confetti"; document.body.appendChild(cv);
     const dpr = Math.min(2, window.devicePixelRatio || 1), W = innerWidth, H = innerHeight;
     cv.width = W * dpr; cv.height = H * dpr; const x = cv.getContext("2d"); x.scale(dpr, dpr);
-    const cols = [cssVar("--accent"), cssVar("--gold"), cssVar("--pink"), cssVar("--good"), "#9d7bff"];
+    const cols = [cssVar("--accent"), cssVar("--gold"), cssVar("--pink"), cssVar("--good"), cssVar("--m0")];
     const P = Array.from({ length: 140 }, () => ({ x: W / 2 + (Math.random() - 0.5) * 120, y: H * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 4, s: 4 + Math.floor(Math.random() * 3) * 2, c: pick(cols), r: Math.random() < 0.5 }));
     const t0 = performance.now();
     const step = (t) => {

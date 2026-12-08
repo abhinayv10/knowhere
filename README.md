@@ -4,6 +4,10 @@ A geography trainer on an interactive globe: learn 5 countries a day, keep them 
 
 **Play it:** https://abhinayv10.github.io/globenaut/. It works offline and can be installed on a phone ("Add to Home screen").
 
+It's set in a 16-bit explorer's map room: a parchment globe on a wood-panelled wall, with **Professor Barnaby**, a pixel-art old geographer, as your guide. He introduces each country in a lesson, reacts to your answers in quizzes, and hosts the daily Mystery Country.
+
+![A lesson with Professor Barnaby](docs/screenshot-lesson.png)
+
 - **Today**: review what's due, learn today's new countries, take a quick check, or play a timed Region blitz.
 - **Mystery**: one mystery country a day, the same for everyone. Five hints run from obscure to obvious; each extra hint and each wrong guess costs points. Share your result, or play practice rounds. Countries you miss go back into your reviews.
 - **Flags** / **Capitals**: drill just flags or just capitals, including lookalike flags and "famous city, not the capital" rounds.
@@ -11,7 +15,7 @@ A geography trainer on an interactive globe: learn 5 countries a day, keep them 
 - **Stats**: activity heatmap, upcoming reviews, accuracy by question type, trickiest countries.
 - **Settings**: daily goal, question options, automatic backup (daily snapshots and GitHub Gist sync between devices), and backup files.
 
-No build step. It's static HTML, CSS and JS. `js/data-*.js` hold the country data, `js/hints-*.js` the Mystery Country hints (three hand-written ones per country; the region, language, currency, flag and capital hints are built from the data), `js/data-capitals.js` capital locations, memory hooks and lookalike lists, `js/globe.js` the canvas globe, `js/sync.js` backup and sync, `js/app.js` everything else. `sw.js` makes it work offline.
+No build step. It's static HTML, CSS and JS. `js/data-*.js` hold the country data, `js/hints-*.js` the Mystery Country hints (three hand-written ones per country; the region, language, currency, flag and capital hints are built from the data), `js/data-capitals.js` capital locations, memory hooks and lookalike lists, `js/globe.js` the canvas globe, `js/guide.js` Professor Barnaby (a pixel sprite drawn from code), `js/sync.js` backup and sync, `js/app.js` everything else. `sw.js` makes it work offline.
 
 ## Development
 

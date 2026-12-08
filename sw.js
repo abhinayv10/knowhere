@@ -10,7 +10,7 @@ const CORE = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/world.js", "js/data-core.js", "js/data-europe.js", "js/data-asia.js", "js/data-africa.js", "js/data-americas-oceania.js",
   "js/data-capitals.js", "js/hints-europe.js", "js/hints-asia.js", "js/hints-africa.js", "js/hints-americas-oceania.js",
-  "js/sync.js", "js/globe.js", "js/app.js",
+  "js/sync.js", "js/globe.js", "js/guide.js", "js/app.js",
 ];
 const ASSETS = [
   "vendor/d3.min.js", "vendor/topojson-client.min.js",
