@@ -822,7 +822,7 @@
       </section>
       <a class="neighbour" href="https://abhinayv10.github.io/tapdah/" target="_blank" rel="noopener">
         <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2b1d15"/><circle cx="9" cy="16" r="3.5" fill="#d4a537"/><rect x="15" y="12.5" width="12" height="7" rx="3.5" fill="#f7e9a6"/></svg>
-        <div><b>Next door: Tapdah, the telegraph office</b><span>Learn Morse code with a telegraph key, and chat with Amos, an old railroad telegrapher.</span></div></a>
+        <div><b>Next door: Tapdah, the telegraph office</b><span>Learn Morse code with a telegraph key, and chat with Dottie, an old railroad telegrapher.</span></div></a>
     </div>`;
     globeMastery(null); globeOverview();
     Guide.show({ text: "Welcome to the map room! I'm Professor Barnaby. Have a read, then we'll set off.", mood: "happy" });
@@ -910,15 +910,15 @@
     ["Lake Baikal holds about a fifth of the world's unfrozen fresh water. I swam in it once. Once.", "surprise"],
     ["Canada has more coastline than any other country. I walked a bit of it. A very small bit.", "happy"],
     ["The secret of a good map is knowing what to leave off.", "think"],
-    ["My old friend Amos keeps the telegraph office next door. Every morning he wires me the weather. It always says WX FINE. I don't think he looks outside.", "happy"],
+    ["My old friend Dottie keeps the telegraph office next door. Every morning she wires me the weather. It always says WX FINE. I don't think she looks outside.", "happy"],
     ["Careful, the pointer telescopes. I've poked more than one cartographer with it.", "excited"],
-    ["Alright, you've found me out. I can't read Morse. When Amos sends a telegram I just nod and say 'quite right'. Don't tell him.", "surprise"],
+    ["Alright, you've found me out. I can't read Morse. When Dottie sends a telegram I just nod and say 'quite right'. Don't tell her.", "surprise"],
   ];
   // Easter eggs. Nothing points to these: they're for people who poke around.
   const DAY_LINES = {
     "03-05": ["Gerardus Mercator was born on this day in 1512. I've forgiven him for Greenland. Mostly.", "think"],
-    "04-27": ["Amos wired me first thing: it's Samuel Morse's birthday. At least, I think that's what it said.", "happy"],
-    "05-24": ["On this day in 1844, Morse sent the first message down the wire from Washington to Baltimore. Amos has been insufferable all morning.", "excited"],
+    "04-27": ["Dottie wired me first thing: it's Samuel Morse's birthday. At least, I think that's what it said.", "happy"],
+    "05-24": ["On this day in 1844, Morse sent the first message down the wire from Washington to Baltimore. Dottie has been insufferable all morning.", "excited"],
   };
   const MYTHS = {
     "atlantis": "Atlantis! I've been looking for it for forty years. Plato says it sank in a single day and night, which is very careless.",
@@ -928,7 +928,7 @@
     "shangri la": "Shangri-La comes from a 1933 novel. In 2001 a county in China renamed itself after it. Very good for tourism.",
     "shangrila": "Shangri-La comes from a 1933 novel. In 2001 a county in China renamed itself after it. Very good for tourism.",
     "null island": "Null Island sits at 0° latitude, 0° longitude, in the Gulf of Guinea. It's a weather buoy. Broken GPS data sends thousands of people there.",
-    "amos": "Amos isn't a country. Although, the way he talks about that depot, you'd think it had its own flag.",
+    "dottie": "Dottie isn't a country. Although, the way she talks about that depot, you'd think it had its own flag.",
     "barnaby": "Flattering, but no. I'm not a country either. Not yet.",
   };
   const ROSE = ["North is up, usually. Medieval maps put east at the top. That's where we get the word 'orient' from.", "Steady on, you'll make the needle dizzy."];
