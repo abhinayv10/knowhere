@@ -767,9 +767,9 @@
     const recent = learned.slice().sort((a, b) => (S.learned[b].t || 0) - (S.learned[a].t || 0)).slice(0, 12);
 
     panel.innerHTML = `<div class="stack fade-in">
-      <div><div class="eyebrow">${esc(dateTxt)}</div><h1>Your atlas</h1></div>
-      <div><div class="charted"><b>${learned.length}</b><span class="muted">of ${LIST.length} countries charted${mastered ? ` · ${mastered} mastered` : ""}</span></div>
-        <div class="atlas-bar" style="margin-top:10px">${byRegion}</div></div>
+      <div class="page-head"><div class="eyebrow">${esc(dateTxt)}</div><h1>Your atlas</h1>
+        <div class="charted"><b>${learned.length}</b><span class="muted">of ${LIST.length} countries charted${mastered ? ` · ${mastered} mastered` : ""}</span></div>
+        <div class="atlas-bar">${byRegion}</div></div>
       ${safetyCard()}
       ${step}
       ${mysteryCard()}
@@ -846,12 +846,12 @@
         const n = lv.reduce((a, b) => a + b, 0), done = n === codes.length, cur = s.sub === curSub && !done;
         return `<div class="exp-row ${done ? "done" : ""}" data-sub="${esc(s.sub)}">
           <div class="nm">${esc(s.sub)}<small>${codes.length} ${codes.length === 1 ? "country" : "countries"}${cur ? " · next on your route" : ""}</small></div>
-          <div class="bar">${lv.map((k, i) => `<span style="width:${(k / codes.length) * 100}%;background:${wash(r, i)}"></span>`).join("")}</div>
+          <div class="exp-dots" aria-hidden="true">${codes.map((k) => { const L = S.learned[k]; return `<i${L ? ` style="background:${wash(r, level(L.box))}"` : ""}></i>`; }).join("")}</div>
           <span class="num">${n}/${codes.length}</span>
           ${done ? `<button class="btn" data-act="viewSub" data-sub="${esc(s.sub)}">Charted</button>` : `<button class="btn ${cur ? "primary" : ""}" data-act="lessonSub" data-sub="${esc(s.sub)}">${n ? "Continue" : "Begin"}</button>`}
         </div>`; }).join("")}</div>`).join("");
     panel.innerHTML = `<div class="stack fade-in">
-      <div><h1>Expeditions</h1><p class="muted" style="margin:6px 0 0">Each expedition charts one corner of the world, ${S.settings.goal} countries at a time. Finish one and Barnaby stamps it in your journal. ${charted ? `You've completed ${charted} of ${SUBS.length}.` : ""}</p></div>
+      <div class="page-head"><h1>Expeditions</h1><p class="muted">Each expedition charts one corner of the world, ${S.settings.goal} countries at a time. Finish one and Barnaby stamps it in your journal. ${charted ? `You've completed ${charted} of ${SUBS.length}.` : ""}</p></div>
       ${curSub ? `<div class="card hero stack"><div class="eyebrow">Next on your route</div><h2>${esc(curSub)}</h2>
         <p>${rem > 0 ? `${rem} new ${rem === 1 ? "country" : "countries"} today, then a quick check.` : "You've reached today's goal. Spacing lessons out helps, but you can keep going."}</p>
         <div class="row"><button class="btn primary" data-act="lesson">${rem > 0 ? "Start lesson" : `Chart ${S.settings.goal} more`}</button></div></div>` : ""}
@@ -1024,8 +1024,7 @@
     }
     const filters = ["All", "Learned", "Not yet", ...REGIONS];
     panel.innerHTML = `<div class="stack fade-in">
-      <div class="row"><button class="linkish" data-act="home">← Your atlas</button></div>
-      <div><h1>All countries</h1><p class="muted" style="margin:6px 0 0">Look up any country, or click one on the map. Faded ones are still waiting on an expedition.</p></div>
+      <div class="page-head"><button class="linkish" data-act="home">← Your atlas</button><h1>All countries</h1><p class="muted">Look up any country, or click one on the map. Faded ones are still waiting on an expedition.</p></div>
       <input class="search" id="search" placeholder="Search countries, capitals or currencies…" value="${esc(EXP.q)}">
       <div class="filter">${filters.map((f) => `<button class="${EXP.filter === f ? "on" : ""}" data-act="filter" data-f="${f}">${f}</button>`).join("")}</div>
       ${legend()}
@@ -1054,7 +1053,7 @@
 
   function renderSettings() {
     panel.innerHTML = `<div class="stack fade-in">
-      <h1>Settings</h1>
+      <div class="page-head"><h1>Settings</h1><p class="muted">How Mapdah teaches, and where your progress is kept.</p></div>
       <div class="card">
         <div class="setting"><div><div>New countries per day</div><div class="d">How many to learn in each daily lesson.</div></div>
           <select data-set="goal">${[3, 5, 7, 10].map((n) => `<option ${S.settings.goal === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
@@ -1279,7 +1278,7 @@
   }
   function drillHead(active) {
     const tabs = [["flags", "Flags"], ["capitals", "Capitals"], ["blitzpick", "Region blitz"]];
-    return `<div><h1>Drills</h1><p class="muted" style="margin:6px 0 0">Quick rounds on one kind of question. They don't change your review schedule.</p></div>
+    return `<div class="page-head"><h1>Drills</h1><p class="muted">Quick rounds on one kind of question. They don't change your review schedule.</p></div>
       <div class="seg">${tabs.map(([v, l]) => `<button class="${active === v ? "on" : ""}" aria-pressed="${active === v}" data-act="go" data-v="${v}">${l}</button>`).join("")}${learnedCodes().length ? `<button data-act="practice" title="Ten questions on the countries you find hardest">Weak spots</button>` : ""}</div>`;
   }
   function renderBlitzPick() {
@@ -1637,9 +1636,9 @@
         </div>` : ""}`;
     }
     panel.innerHTML = `<div class="stack fade-in mystery">
-      <div class="q-top"><span>${head}${daily ? ` · ${esc(new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }))}` : ""}</span>${g.done ? "" : `<span class="pips" title="Guesses">${pips}</span>`}</div>
-      ${g.done ? "" : `<div class="my-head"><div><h1>Mystery country</h1><p class="muted" style="margin:4px 0 0">Guess it in as few hints and guesses as you can.</p></div>
-        <div class="my-points"><b id="my-points">${pointsNow(g)}</b><span>points</span></div></div>`}
+      <div class="page-head"><div class="q-top"><span>${head}${daily ? ` · ${esc(new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" }))}` : ""}</span>${g.done ? "" : `<span class="pips" title="Guesses">${pips}</span>`}</div>
+      ${g.done ? "" : `<div class="my-head"><div><h1>Mystery country</h1><p class="muted">Guess it in as few hints and guesses as you can.</p></div>
+        <div class="my-points"><b id="my-points">${pointsNow(g)}</b><span>points</span></div></div>`}</div>
       ${g.done ? `${body}<h3>How it went</h3>${guessed}<ol class="hints" id="my-hints">${hints}</ol>` : `<ol class="hints" id="my-hints">${hints}</ol>${guessed}${body}`}
     </div>`;
     const [line, mood] = mysteryLine(g);
@@ -1766,7 +1765,7 @@
     const tricky = learned.filter((c) => S.learned[c].n >= 3).map((c) => ({ c, a: S.learned[c].ok / S.learned[c].n, l: S.learned[c].lapses }))
       .filter((x) => x.a < 0.8).sort((a, b) => a.a - b.a || b.l - a.l).slice(0, 10);
     panel.innerHTML = `<div class="stack fade-in">
-      <div><h1>Journal</h1><p class="muted" style="margin:6px 0 0">Your expedition log: what you've charted, and how well it's sticking.</p></div>
+      <div class="page-head"><h1>Journal</h1><p class="muted">Your expedition log: what you've charted, and how well it's sticking.</p></div>
       <div class="stat-grid six">
         <div class="stat"><div class="n">${learned.length}</div><div class="l">learned</div></div>
         <div class="stat"><div class="n">${mastered}</div><div class="l">mastered</div></div>
