@@ -236,20 +236,11 @@
       ctx.globalCompositeOperation = "source-over";
       ctx.restore();
 
-      // the border: a graduated frame of alternating bars every 10 degrees, between two rules
-      const bw = 7;
+      // the border: a plain double rule with a narrow parchment margin between, like a printed map's neat line
+      const bw = 6;
       ctx.fillStyle = c.land;
       ctx.fillRect(X0 - bw, Y0 - bw, X1 - X0 + 2 * bw, bw); ctx.fillRect(X0 - bw, Y1, X1 - X0 + 2 * bw, bw);
       ctx.fillRect(X0 - bw, Y0, bw, Y1 - Y0); ctx.fillRect(X1, Y0, bw, Y1 - Y0);
-      ctx.fillStyle = c.ink;
-      const step = (X1 - X0) / 36;
-      for (let i = 0; i < 36; i += 2) { ctx.fillRect(X0 + i * step, Y0 - bw, step, bw); ctx.fillRect(X0 + i * step, Y1, step, bw); }
-      const ky = (lat) => this.h / 2 + (-millerY(lat) * this.s0 - this.cy) * k;
-      for (let lat = SOUTH, i = 0; lat < NORTH; lat += 10, i++) {
-        if (i % 2) continue;
-        const ya = ky(Math.min(NORTH, lat + 10)), yb = ky(lat);
-        ctx.fillRect(X0 - bw, ya, bw, yb - ya); ctx.fillRect(X1, ya, bw, yb - ya);
-      }
       ctx.strokeStyle = c.ink; ctx.lineWidth = 1; ctx.strokeRect(X0 - 0.5, Y0 - 0.5, X1 - X0 + 1, Y1 - Y0 + 1);
       ctx.lineWidth = 2.5; ctx.strokeRect(X0 - bw - 1.25, Y0 - bw - 1.25, X1 - X0 + 2 * bw + 2.5, Y1 - Y0 + 2 * bw + 2.5);
 
