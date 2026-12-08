@@ -779,7 +779,9 @@
       <div class="row"><button class="btn" data-act="browse">Browse all ${LIST.length} countries</button>${LOCAL.get("seenIntro") ? "" : `<button class="btn ghost" data-act="go" data-v="intro">New here? Read the introduction</button>`}</div>
     </div>`;
     globeMastery(null); globeOverview();
-    Guide.show({ mood: "idle" });
+    const dayLine = DAY_LINES[today().slice(5)];
+    if (dayLine && LOCAL.get("dayLine") !== today()) { LOCAL.set("dayLine", today()); Guide.show({ text: dayLine[0], mood: dayLine[1] }); }
+    else Guide.show({ mood: "idle" });
     setHint(learned.length ? "Coloured countries are the ones you've charted · click any country" : "Drag to move · scroll or pinch to zoom · click any country");
   }
 
@@ -912,6 +914,30 @@
     ["Careful, the pointer telescopes. I've poked more than one cartographer with it.", "excited"],
     ["Alright, you've found me out. I can't read Morse. When Amos sends a telegram I just nod and say 'quite right'. Don't tell him.", "surprise"],
   ];
+  // Easter eggs. Nothing points to these: they're for people who poke around.
+  const DAY_LINES = {
+    "03-05": ["Gerardus Mercator was born on this day in 1512. I've forgiven him for Greenland. Mostly.", "think"],
+    "04-27": ["Amos wired me first thing: it's Samuel Morse's birthday. At least, I think that's what it said.", "happy"],
+    "05-24": ["On this day in 1844, Morse sent the first message down the wire from Washington to Baltimore. Amos has been insufferable all morning.", "excited"],
+  };
+  const MYTHS = {
+    "atlantis": "Atlantis! I've been looking for it for forty years. Plato says it sank in a single day and night, which is very careless.",
+    "el dorado": "El Dorado was a man before it was a place: a chief who was covered in gold dust. Lovely story. Not a country.",
+    "eldorado": "El Dorado was a man before it was a place: a chief who was covered in gold dust. Lovely story. Not a country.",
+    "utopia": "Thomas More made Utopia up in 1516. The name means 'no place'. He wasn't joking.",
+    "shangri la": "Shangri-La comes from a 1933 novel. In 2001 a county in China renamed itself after it. Very good for tourism.",
+    "shangrila": "Shangri-La comes from a 1933 novel. In 2001 a county in China renamed itself after it. Very good for tourism.",
+    "null island": "Null Island sits at 0° latitude, 0° longitude, in the Gulf of Guinea. It's a weather buoy. Broken GPS data sends thousands of people there.",
+    "amos": "Amos isn't a country. Although, the way he talks about that depot, you'd think it had its own flag.",
+    "barnaby": "Flattering, but no. I'm not a country either. Not yet.",
+  };
+  const ROSE = ["North is up, usually. Medieval maps put east at the top. That's where we get the word 'orient' from.", "Steady on, you'll make the needle dizzy."];
+  let roseSpins = 0;
+  const rose = $(".rose");
+  rose.addEventListener("click", () => {
+    rose.classList.remove("spin"); void rose.getBoundingClientRect(); rose.classList.add("spin");
+    if (++roseSpins % 3 === 0) Guide.say(ROSE[(roseSpins / 3 - 1) % ROSE.length], roseSpins % 2 ? "surprise" : "think");
+  });
   Guide.onPoke = () => {
     if (!["home", "intro"].includes(VIEW)) return;
     const n = Number(LOCAL.get("tale") || 0);
@@ -1660,13 +1686,19 @@
       if (e.key === "ArrowDown" && opts.length) { e.preventDefault(); sel = (sel + 1) % opts.length; draw(); }
       else if (e.key === "ArrowUp" && opts.length) { e.preventDefault(); sel = (sel - 1 + opts.length) % opts.length; draw(); }
       else if (e.key === "Escape") { opts = []; draw(); }
-      else if (e.key === "Enter") { e.preventDefault(); submitGuess(opts[sel]); }
+      else if (e.key === "Enter") { e.preventDefault(); if (MYTHS[norm(inp.value)]) { mythGuess(inp.value); opts = []; draw(); } else submitGuess(opts[sel]); }
     });
     box.addEventListener("mousedown", (e) => { const b = e.target.closest("button"); if (b) { e.preventDefault(); submitGuess(b.dataset.code); } });
     if (matchMedia("(hover: hover)").matches) setTimeout(() => inp.focus(), 30);
   }
+  // A made-up place: a line from Barnaby, and it doesn't count as a guess.
+  function mythGuess(v) {
+    const m = $("#my-msg"); if (m) { m.textContent = "Not on any map. No points lost."; m.className = "blitz-msg"; }
+    Guide.say(MYTHS[norm(v)], "excited"); $("#my-input").value = "";
+  }
   function submitGuess(code) {
     const inp = $("#my-input");
+    if (!code && inp && MYTHS[norm(inp.value)]) return mythGuess(inp.value);
     if (!code && inp) {
       const v = inp.value;
       const exact = LIST.find((c) => [c.name, ...c.alt].map(norm).includes(norm(v)));
