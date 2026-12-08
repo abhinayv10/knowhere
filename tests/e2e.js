@@ -25,7 +25,7 @@ const check = (ok, msg) => { console.log(`${ok ? "✓" : "✗"} ${msg}`); if (!o
 
   try {
     await open();
-    check((await page.title()) === "Globenaut", "page loads with the Globenaut title");
+    check((await page.title()) === "Mapdah", "page loads with the Mapdah title");
     check(!!(await page.$(".intro-hero")), "a first visit opens the introduction");
     await click('[data-nav="home"]');
     check(!!(await page.$(".mystery-card")), "the atlas shows the daily Mystery card");

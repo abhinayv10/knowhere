@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const FILE = "atlas-daily.json";
-  const DESC = "Globenaut progress backup (auto-synced by the app)";
+  const DESC = "Mapdah progress backup (auto-synced by the app)";
   const CFG_KEY = "atlasDaily.sync";
   const API = "https://api.github.com";
 
