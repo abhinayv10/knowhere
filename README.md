@@ -1,10 +1,10 @@
-# Mapdah
+# Knowhere
 
 A geography trainer built around an antique world map that fills in as you learn: go on expeditions region by region, keep countries fresh with spaced-repetition quizzes, and play the daily Mystery Country game.
 
-**Play it:** https://abhinayv10.github.io/mapdah/. It works offline and can be installed on a phone ("Add to Home screen").
+**Play it:** https://abhinayv10.github.io/knowhere/. It works offline and can be installed on a phone ("Add to Home screen").
 
-It's a map room: a hand-coloured chart pinned on a walnut wall, and every country you learn is inked onto your atlas in its region's colour, darker as you master it. **Professor Barnaby**, an old geographer, points things out on the map during lessons and hosts the Mystery Country. He stays quiet during quizzes, and you can turn him off in Settings.
+It's a map room: a hand-coloured chart pinned on a walnut wall, and every country you learn is inked onto your atlas in one sepia ink, darker as you master it. **Professor Barnaby**, an old geographer, points things out on the map during lessons and hosts the Mystery Country. He stays quiet during quizzes, and you can turn him off in Settings.
 
 It lives next door to [Tapdah](https://abhinayv10.github.io/tapdah/), the Morse code trainer, and shares its look.
 

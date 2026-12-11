@@ -137,7 +137,7 @@
     if (!HANDOFF) return;
     const { inc, n, added } = HANDOFF; HANDOFF = null;
     setTimeout(() => {
-      if (!confirm(`Bring over progress from your desktop copy of Mapdah?\n\nIt has ${n} learned ${n === 1 ? "country" : "countries"} (${added} new here). This only adds to your progress; nothing here is deleted.`)) return;
+      if (!confirm(`Bring over progress from your desktop copy of Knowhere?\n\nIt has ${n} learned ${n === 1 ? "country" : "countries"} (${added} new here). This only adds to your progress; nothing here is deleted.`)) return;
       S = repair(window.AtlasSync.merge(S, inc)); save(); render(); toast("Progress from the desktop copy added");
     }, 400);
   }
@@ -790,7 +790,7 @@
     panel.innerHTML = `<div class="stack fade-in">
       <section class="intro-hero"><div class="eyebrow">Welcome to the map room</div>
         <h1>Learn every country on Earth, a few at a time</h1>
-        <p>Mapdah teaches you all ${LIST.length} countries on an antique world map: where each one is, its capital, flag, languages, money and neighbours. Your map starts blank and is inked in as you learn.</p>
+        <p>Knowhere teaches you all ${LIST.length} countries on an antique world map: where each one is, its capital, flag, languages, money and neighbours. Your map starts blank and is inked in as you learn.</p>
         <div class="row"><button class="btn primary" data-act="lesson">${started ? "Continue your expedition" : "Start your first expedition"}</button><button class="btn" data-act="mystery">Play today's mystery</button></div>
       </section>
       <section class="intro-sec"><h2>Your atlas fills in as you learn</h2>
@@ -818,7 +818,7 @@
           <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Previous and next country in a lesson</td></tr>
         </tbody></table>
       </section>
-      <a class="neighbour" href="https://abhinayv10.github.io/tapdah/" target="_blank" rel="noopener">
+      <a class="neighbour" href="../tapdah/" target="_blank" rel="noopener">
         <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2b1d15"/><circle cx="9" cy="16" r="3.5" fill="#d4a537"/><rect x="15" y="12.5" width="12" height="7" rx="3.5" fill="#f7e9a6"/></svg>
         <div><b>Next door: Tapdah, the telegraph office</b><span>Learn Morse code with a telegraph key, and chat with Dottie, an old railroad telegrapher.</span></div></a>
     </div>`;
@@ -875,11 +875,11 @@
     const lastBackup = LOCAL.get("lastBackup");
     let txt, act;
     if (isIOS() || isSafari()) {
-      txt = `Your progress is stored in this browser, and Safari deletes website data after 7 days without a visit. Apps on your Home Screen are kept, so add Mapdah there: tap <b>Share</b> then <b>Add to Home Screen</b>.`;
+      txt = `Your progress is stored in this browser, and Safari deletes website data after 7 days without a visit. Apps on your Home Screen are kept, so add Knowhere there: tap <b>Share</b> then <b>Add to Home Screen</b>.`;
       act = "";
     } else if (installPrompt) {
-      txt = "Your progress is stored in this browser. Install Mapdah so it's kept safe and opens like an app.";
-      act = `<button class="btn primary" data-act="install">Install Mapdah</button>`;
+      txt = "Your progress is stored in this browser. Install Knowhere so it's kept safe and opens like an app.";
+      act = `<button class="btn primary" data-act="install">Install Knowhere</button>`;
     } else {
       txt = `Your progress is stored in this browser, so clearing your browsing data would erase it. Keep a backup file${lastBackup ? ` (your last one is from ${esc(lastBackup)})` : ""}.`;
       act = "";
@@ -1051,7 +1051,7 @@
 
   function renderSettings() {
     panel.innerHTML = `<div class="stack fade-in">
-      <div class="page-head"><h1>Settings</h1><p class="muted">How Mapdah teaches, and where your progress is kept.</p></div>
+      <div class="page-head"><h1>Settings</h1><p class="muted">How Knowhere teaches, and where your progress is kept.</p></div>
       <div class="card">
         <div class="setting"><div><div>New countries per day</div><div class="d">How many to learn in each daily lesson.</div></div>
           <select data-set="goal">${[3, 5, 7, 10].map((n) => `<option ${S.settings.goal === n ? "selected" : ""}>${n}</option>`).join("")}</select></div>
@@ -1082,11 +1082,11 @@
         <p style="margin:0">Each day you meet a few new countries, then answer a short check. After that, every country you know comes back for review on a growing schedule: 1, 2, 4, 7, 14, 30, 60 and then 120 days. Get it right and the gap grows. Miss it and it comes back tomorrow. Questions rotate between capitals, currencies, languages, flags, facts and finding the country on the map, and lean toward whatever you find hardest.</p>
       </div>
       <div class="card stack about">
-        <h3>About Mapdah</h3>
+        <h3>About Knowhere</h3>
         <p style="margin:0"><b>Your data.</b> Your progress is stored only in this browser. Nothing is sent anywhere unless you turn on GitHub sync, which saves it to a private gist in your own GitHub account. No ads, no tracking, no cookies.</p>
         <p style="margin:0"><b>Which countries?</b> The 197 are the 193 UN member states, the two UN observer states (Vatican City and Palestine), Kosovo and Taiwan. Including a place, or how a border is drawn, isn't a statement about its status. Borders follow Natural Earth's de facto lines.</p>
-        <p style="margin:0"><b>Facts.</b> Facts and hints were written carefully, but mistakes happen. Spotted one? <a href="https://github.com/abhinayv10/mapdah/issues/new?title=Fact%20check%3A%20" target="_blank" rel="noopener">Report it</a>.</p>
-        <p class="muted" style="margin:0;font-size:12.5px">Map data: Natural Earth (public domain) via world-atlas. Flags: flag-icons (MIT). Libraries: d3 and topojson-client (ISC). Fonts: Archivo and EB Garamond (SIL Open Font License). <a href="https://github.com/abhinayv10/mapdah" target="_blank" rel="noopener">Source code</a>.</p>
+        <p style="margin:0"><b>Facts.</b> Facts and hints were written carefully, but mistakes happen. Spotted one? <a href="https://github.com/abhinayv10/knowhere/issues/new?title=Fact%20check%3A%20" target="_blank" rel="noopener">Report it</a>.</p>
+        <p class="muted" style="margin:0;font-size:12.5px">Map data: Natural Earth (public domain) via world-atlas. Flags: flag-icons (MIT). Libraries: d3 and topojson-client (ISC). Fonts: Archivo and EB Garamond (SIL Open Font License). <a href="https://github.com/abhinayv10/knowhere" target="_blank" rel="noopener">Source code</a>.</p>
       </div>
     </div>`;
     panel.querySelectorAll("[data-set]").forEach((el) => el.addEventListener("change", () => {
@@ -1108,14 +1108,16 @@
         if (!confirm(`Replace your progress here with this backup (${n} learned ${n === 1 ? "country" : "countries"})? A snapshot of your current progress is kept in Settings.`)) return;
         window.AtlasSync.snapshot(S, true);
         S = next; S.epoch = Date.now(); save(); toast("Progress imported"); route("home");
-      }).catch(() => toast("That file doesn't look like a Mapdah backup"));
+      }).catch(() => toast("That file doesn't look like a Knowhere backup"));
     });
     globeMastery(null); globeOverview(); setHint("");
     fillSnapshots();
   }
 
   // ---------------------------------------------------------------- phone + backup (settings)
-  const APP_URL = "https://abhinayv10.github.io/mapdah/";
+  // The address to share: wherever this copy is being served from, so it follows the site to a new domain.
+  // A copy opened from a file shares the online app instead.
+  const APP_URL = /^https?:$/.test(location.protocol) ? new URL("./", location.href).href : "https://abhinayv10.github.io/knowhere/";
   let installPrompt = null;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; if (VIEW === "settings") render(); });
   const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
@@ -1155,7 +1157,7 @@
       ${st.state === "error" ? `<p class="bad-text" style="margin:0">${esc(st.error)}</p>` : ""}
       <p style="margin:0">Save progress to your GitHub account automatically, and share it between your phone and computer. It takes a minute to set up on each device:</p>
       <ol class="steps-list">
-        <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Mapdah%20sync" target="_blank" rel="noopener">Create a GitHub token</a> with only the <b>gist</b> box ticked. Set the expiry to <b>No expiration</b>, then click <i>Generate token</i>.</li>
+        <li><a href="https://github.com/settings/tokens/new?scopes=gist&description=Knowhere%20sync" target="_blank" rel="noopener">Create a GitHub token</a> with only the <b>gist</b> box ticked. Set the expiry to <b>No expiration</b>, then click <i>Generate token</i>.</li>
         <li>Paste it here. The same token works on all your devices.</li>
       </ol>
       <div class="row"><input class="search" id="gh-token" type="password" autocomplete="off" placeholder="Paste token (starts with ghp_)" style="flex:1;min-width:200px"><button class="btn primary" data-act="syncOn">Connect</button></div>`;
@@ -1552,7 +1554,7 @@
   function shareText(g) {
     const hints = "🟨".repeat(g.hints) + "⬛".repeat(5 - g.hints);
     const guesses = g.guesses.map((k) => (k === g.code ? "🟩" : "🟥")).join("");
-    return `Mapdah Mystery #${mysteryNo(g.date)}\n${hints} ${g.hints}/5 hints\n${guesses} ${g.solved ? g.guesses.length + (g.guesses.length === 1 ? " guess" : " guesses") : "not solved"}\n⭐ ${g.score} points\n${APP_URL}`;
+    return `Knowhere Mystery #${mysteryNo(g.date)}\n${hints} ${g.hints}/5 hints\n${guesses} ${g.solved ? g.guesses.length + (g.guesses.length === 1 ? " guess" : " guesses") : "not solved"}\n⭐ ${g.score} points\n${APP_URL}`;
   }
   function untilTomorrow() {
     const now = new Date(), t = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
@@ -1880,7 +1882,7 @@
     },
     export: () => {
       const blob = new Blob([JSON.stringify(S, null, 1)], { type: "application/json" });
-      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `mapdah-backup-${today()}.json`; a.click(); LOCAL.set("lastBackup", today()); toast("Backup downloaded");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `knowhere-backup-${today()}.json`; a.click(); LOCAL.set("lastBackup", today()); toast("Backup downloaded");
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     },
     import: () => $("#importFile").click(),
@@ -1923,7 +1925,7 @@
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       if (!hadController) { hadController = true; return; }   // first install, not an update
       const t = $("#toast");
-      t.innerHTML = `A new version of Mapdah is ready <button class="linkish" id="reload-btn">Reload</button>`;
+      t.innerHTML = `A new version of Knowhere is ready <button class="linkish" id="reload-btn">Reload</button>`;
       t.hidden = false; clearTimeout(toastTimer);
       $("#reload-btn").onclick = () => location.reload();
     });

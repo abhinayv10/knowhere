@@ -4,8 +4,8 @@
 // The deploy workflow replaces __VERSION__ with the commit, so each release installs a new worker and the
 // page can tell the player a new version is ready.
 const VERSION = "__VERSION__";
-const APP = "mapdah-app-" + VERSION;
-const STATIC = "mapdah-static-v1";
+const APP = "knowhere-app-" + VERSION;
+const STATIC = "knowhere-static-v1";
 const CORE = [
   "./", "index.html", "styles.css", "manifest.webmanifest",
   "js/world.js", "js/data-core.js", "js/data-europe.js", "js/data-asia.js", "js/data-africa.js", "js/data-americas-oceania.js",
@@ -43,7 +43,7 @@ self.addEventListener("activate", (e) => {
     await fill(FLAGS);   // mostly copies from the old cache, before it's deleted
     const keys = await caches.keys();
     // Only our own old caches: Tapdah lives on the same site and keeps its caches next to ours.
-    await Promise.all(keys.filter((k) => k !== APP && k !== STATIC && /^(mapdah|globenaut)-/.test(k)).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k !== APP && k !== STATIC && /^(knowhere|mapdah|globenaut)-/.test(k)).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });

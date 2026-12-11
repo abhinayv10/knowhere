@@ -2,7 +2,8 @@
 (function () {
   "use strict";
   const FILE = "atlas-daily.json";
-  const DESC = "Mapdah progress backup (auto-synced by the app)";
+  // Only the description: sync finds its gist by FILE, so renaming the app never loses a backup.
+  const DESC = "Knowhere progress backup (auto-synced by the app)";
   const CFG_KEY = "atlasDaily.sync";
   const API = "https://api.github.com";
 
